@@ -10,121 +10,131 @@ author: Mary (Business Analyst) & Product Team
 
 ## 1. Executive Summary
 
-Reunitool est une plateforme unifiée de gouvernance et de gestion opérationnelle des réunions (physiques, virtuelles et hybrides). Contrairement aux outils traditionnels de transcription automatique ou aux assistants IA génériques qui se contentent de résumer du texte brut souvent halluciné, Reunitool formalise le cycle de vie complet de la réunion en une structure vérifiable : le **Meeting Record**.
+Reunitool est une plateforme unifiée de gestion du cycle de vie des réunions et séances structurées (physiques, virtuelles et hybrides). Le produit ne se positionne ni comme un simple générateur automatique de comptes rendus par IA, ni comme un substitut aux outils de visioconférence (Zoom, Teams, Google Meet). Il constitue la couche d'orchestration, de mémoire vérifiable et de suivi d'exécution située autour des séances.
 
-Reunitool adresse le gouffre existant entre la tenue d'une réunion, la production de documents légitimes/opposables (procès-verbaux, relevés de décisions, plans d'actions) et le suivi rigoureux de leur exécution. En s'appuyant sur un principe d'intégrité strict — **DETECTED BY AI ≠ CONFIRMED BY HUMAN ≠ OFFICIAL / APPROVED** —, le produit outille les secrétaires de séance, présidents et comités de direction pour préparer, capturer en environnement réel (y compris offline), certifier les décisions avec traçabilité probante, et assurer le suivi des actions d'une session à l'autre.
+Le cœur de la plateforme repose sur une entité métier pivot : le **Meeting Record**. Celui-ci formalise l'intégralité du cycle opérationnel :
+$$\text{PLAN} \rightarrow \text{MEET} \rightarrow \text{CAPTURE} \rightarrow \text{STRUCTURE} \rightarrow \text{VALIDATE} \rightarrow \text{DOCUMENT} \rightarrow \text{EXECUTE} \rightarrow \text{REMEMBER} \rightarrow \text{PREPARE NEXT}$$
 
-Reunitool ne remplace pas Zoom, Teams ou Google Meet, mais s'établit comme le système d'enregistrement, de mémoire institutionnelle et de pilotage d'actions de l'organisation.
-
----
-
-## 2. Le Problème & La Réalité Terrain
-
-### 2.1 Le Gouffre Opérationnel des Réunions
-Aujourd'hui, les organisations souffrent de dysfonctionnements récurrents :
-1. **Lenteur et charge mentale de restitution** : Rédiger un compte rendu fidèle ou un PV formel prend des heures voire des jours aux secrétaires de séance, retardant la diffusion des décisions.
-2. **La "mort" des décisions dans les PV statiques** : Une fois le PDF archivé ou envoyé par email, les actions sont oubliées. La réunion suivante commence sans visibilité sur l'état d'avancement des engagements passés.
-3. **Le piège des résumés IA "boîte noire"** : Les solutions actuelles (bots de réunion, LLM naïfs) hallucinent, gomment les nuances juridiques/stratégiques, ou attribuent faussement des propos. En contexte officiel (CODIR, CA, comités de pilotage), une approximation est inacceptable.
-4. **La fiction de la réunion idéale** : Les outils existants supposent une connexion haut débit parfaite et un audio de studio avec diarisation magique. Sur le terrain (notamment dans les contextes émergents ou les salles de réunion réelles), les débits sont instables, plusieurs personnes parlent en même temps (*overlapping speech*), et un micro central ne sait pas identifier qui parle.
-
-### 2.2 Coût du Statu Quo
-- Perte de mémoire institutionnelle et contestations a posteriori ("ce n'est pas ce que j'ai dit / décidé").
-- Dilution de la responsabilité et retards chroniques sur les projets faute de suivi proactif des actions.
-- Risque légal et de gouvernance sur les instances statutaires (manque de traçabilité et de quorum formel).
+En appliquant une chaîne de confiance stricte — **DETECTED BY AI $\neq$ CONFIRMED BY HUMAN $\neq$ OFFICIAL / APPROVED** —, Reunitool garantit qu'aucune inférence algorithmique ne soit promue silencieusement en fait officiel, tout en fournissant une traçabilité probante reliant chaque décision et action à sa source d'origine.
 
 ---
 
-## 3. La Solution Reunitool
+## 2. Le Problème & La Réalité du Terrain
 
-Reunitool propose un workflow de bout en bout en 9 étapes :
-$$\text{Plan} \rightarrow \text{Meet} \rightarrow \text{Capture} \rightarrow \text{Structure} \rightarrow \text{Validate} \rightarrow \text{Document} \rightarrow \text{Execute} \rightarrow \text{Remember} \rightarrow \text{Prepare Next}$$
+### 2.1 Le Problème Fondamental
+Les organisations souffrent d'une rupture critique entre ce qui se discute en réunion, ce qui est formellement acté et ce qui est réellement exécuté :
+1. **Lenteur et pénibilité de restitution** : La transcription brute et la rédaction de comptes rendus ou de procès-verbaux restent chronophages pour les secrétaires de séance.
+2. **Laxisme de l'IA générative non supervisée** : Les outils d'enregistrement IA actuels résument sans discernement, gomment les réserves statutaires et inventent parfois des décisions inexistantes (hallucinations).
+3. **Mort des décisions dans les PV statiques** : Une fois exportés en PDF ou envoyés par courriel, les engagements et actions tombent dans l'oubli jusqu'à la séance suivante.
+4. **Fragilité face aux conditions réelles** : Les outils existants supposent une connectivité permanente et un environnement acoustique idéal. Sur le terrain, les coupures réseau, les bruits de fond, la superposition des voix (*overlapping speech*) et l'impossibilité d'identifier formellement chaque voix avec un micro central font échouer les solutions naïves.
 
-### 3.1 Cœur de Solution : Le *Meeting Record*
-La réunion n'est plus un fichier audio ou une transcription texte, mais un objet métier riche et auditable :
-- **Métadonnées & Rôles** : Instance, ordre du jour, participants, présences, droits configurables (Président, Secrétaire, Membre, Invité).
-- **Session & Capture** : Flux audio résilients (support offline local d'abord sur mobile), marqueurs temporels, notes humaines en direct.
-- **Registre des Débats & Interventions** : Gestion réaliste des locuteurs (`CONFIRMED`, `INFERRED`, `SPEAKER_UNKNOWN`, `OVERLAPPING_SPEECH`).
-- **Noyau Décisionnel** : Décisions, résolutions, votes, et actions reliés à leurs preuves (timestamp, source, extrait de débat).
-- **Moteur Documentaire Matriciel** : Génération de documents multi-formats (PV, relevé de décisions, synthèse exécutif) selon 4 dimensions (Présentation, Structure, Data Mapping, Règles de génération).
-
----
-
-## 4. Dénonciation du Statu Quo & Différenciateurs Clés
-
-| Dimension | Solutions Existantes (Otter, Fireflies, Teams Copilot, etc.) | Reunitool |
-| :--- | :--- | :--- |
-| **Philosophie de Vérité** | Fait confiance aveuglément à l'IA générative (résumé = vérité). | **Trinité stricte** : Détecté par IA $\neq$ Confirmé par Humain $\neq$ Officiel / Approuvé. |
-| **Preuve & Auditabilité** | Texte non sourcé ou liens vagues. | **Traçabilité probante** : Chaque décision/action pointe vers sa source (audio, note, intervenant). |
-| **Après la Réunion** | Document PDF statique envoyé par email ; fin de l'utilité de l'outil. | **Boucle d'exécution active** : Les actions vivent, se mettent à jour et alimentent automatiquement la réunion suivante. |
-| **Réalité Terrain** | Cloud-only, sensible aux coupures, diarisation purement acoustique. | **Offline-capable** sur mobile, attribution manuelle/assistée, tolérance aux bruits réels. |
-| **Gouvernance & Métier** | Note de réunion informelle / conversationnelle. | **Conformité & Formalisme** : Types de réunions (CODIR, CA, Comités techniques), respect des ordres du jour et validation officielle. |
+### 2.2 Alignement Stratégique : `Initial ICP != Domain Boundary`
+* **ICP Initial (Terrain MVP)** : Les instances formelles de gouvernance et de pilotage opérationnel — Comités de Direction (CODIR), Conseils d'Administration, Comités de Projet, réunions administratives structurées et ateliers formels.
+* **Frontière du Domaine Produit** : Le domaine s'étend à toute **séance structurée**. À terme, il englobe les panels, les conférences, les assemblées et les réunions publiques sans nécessiter de refonte du modèle fondamental.
 
 ---
 
-## 5. Personas & Utilisateurs Cibles
+## 3. Principes Fondateurs & Modèle de Domaine
 
-### 5.1 Persona Primaire : L'Organisateur / Secrétaire de Séance ("Le Garant du Registre")
-- **Profil** : Assistant(e) de direction, secrétaire général(e), PMO, chef de cabinet.
-- **Douleur** : Passe 4 à 8h à réécouter des bandes, déchiffrer des notes manuscrites, rédiger le PV et courir après les validations.
-- **Succès** : Termine le PV consolidé et validé 30 minutes après la fin de la séance, sans risque d'erreur d'attribution.
+### 3.1 Cœur Métier : Le *Meeting Record*
+La transcription n'est pas le produit : elle n'est qu'un flux d'entrée parmi d'autres. Le *Meeting Record* regroupe les métadonnées de la séance, les présences, l'ordre du jour, les rôles, les sources de capture, les interventions horodatées, les notes humaines, ainsi que les décisions et actions rattachées à leur preuve (audio, timestamp, intervenant, document).
 
-### 5.2 Persona Secondaire : L'Autorité Décisionnelle / Président de Séance ("Le Décideur")
-- **Profil** : Directeur Général, Président de Conseil, Directeur de Département, Chef de Projet.
-- **Douleur** : Ne veut pas lire 20 pages de transcription ; veut s'assurer que les décisions sont arrêtées, que les arbitrages sont gravés dans le marbre et que les engagements sont tenus.
-- **Succès** : Relecture rapide du relevé de décisions, signature/approbation officielle, tableau de bord des actions en retard.
+### 3.2 Invariance de Capture : `1 MeetingSession -> N CaptureSources`
+Une session de réunion peut être alimentée simultanément ou successivement par plusieurs sources : smartphone du secrétaire, smartphone d'un participant, micro de salle, ordinateur, flux de conférence (Meet/Zoom/Teams). Une réunion hybride demeure une entité unique.
 
-### 5.3 Persona Tertiaire : Le Participant / Porteur d'Actions
-- **Profil** : Cadre, responsable d'équipe, intervenant.
-- **Douleur** : Reçoit des emails flous, oublie ses actions, perd le fil entre deux séances mensuelles.
-- **Succès** : Notification claire de ses actions assignées avec échéance et contexte direct de l'échange.
+### 3.3 Continuum de Fonctionnement en Séance
+Reunitool adopte un principe non-négociable :
+> **« L'assistance en séance doit enrichir la capture, mais ne doit jamais devenir un prérequis à la réussite de celle-ci. »**
 
----
+Le produit supporte trois modes opératoires continus :
+* **PASSIVE** : Enregistrement pur (y compris offline sur mobile). La réunion est capturée sans aucune manipulation obligatoire en séance, et le traitement s'effectue a posteriori.
+* **ASSISTED** : Le secrétaire ou gestionnaire de séance peut, à sa convenance et sans contrainte bloquante, poser des marqueurs, signaler une décision/action, changer le point d'ordre du jour actif ou noter une intervention.
+* **FACILITATED** : Pour les séances nécessitant une forte orchestration (panels, grandes assemblées), la plateforme peut gérer les demandes de parole, files d'attente d'intervenants, votes ou modération de questions.
 
-## 6. Périmètre Produit & Découpage
+### 3.4 Identification Hybride & Réaliste des Locuteurs
+Le système ne dépend jamais d'une identification biométrique parfaite :
+* `SPEAKER_UNKNOWN` et `OVERLAPPING_SPEECH` sont des états natifs et acceptés.
+* L'attribution d'un orateur est hybride : proposition IA, métadonnées de plateforme virtuelle, sélection manuelle en direct par le secrétaire, auto-présentation dans le flux audio, ou réattribution post-séance.
 
-### 6.1 Cœur de Valeur (Must-Have V1 / MVP)
-1. **Préparation Structurée** : Création de réunion, type de séance, ordre du jour, liste de participants, assignation Président / Secrétaire.
-2. **Meeting Control & Capture Mobile/Web** :
-   - Enregistrement audio local résilient (fail-safe offline sur mobile, synchronisation dès retour réseau).
-   - Console de séance (marquage en direct : point d'ordre du jour actif, note humaine, signalement de décision/action).
-   - Gestion des intervenants robuste (sélection de l'orateur, support explicite de `SPEAKER_UNKNOWN` et `OVERLAPPING_SPEECH`).
-3. **Pipeline d'Ingestion & Transcriptions/Suggestions IA** :
-   - Ingestion audio sécurisée, transcription horodatée.
-   - Extraction assistée par IA de propositions de décisions et d'actions (avec statut `DRAFT_AI`).
-4. **Validation Humaine & Traçabilité (Truth Tiering)** :
-   - Interface de revue du secrétaire : conversion explicite `DRAFT_AI` $\rightarrow$ `CONFIRMED_HUMAN`.
-   - Lien de preuve (citation, timestamp audio, note).
-5. **Génération Documentaire Structurée** :
-   - Au minimum 2 templates configurables : Relevé de Décisions (synthétique) et Compte Rendu / PV standard (détaillé).
-   - Workflow d'approbation : `REVIEWED` $\rightarrow$ `OFFICIAL / APPROVED` avec export PDF/DOCX propre.
-6. **Registre d'Actions Vivant & Pont inter-séances** :
-   - Statut des actions (`OPEN`, `IN_PROGRESS`, `DONE`, `BLOCKED`, `CANCELLED`).
-   - Importation automatique des actions pendantes de la séance précédente dans la nouvelle réunion.
-
-### 6.2 Post-MVP (V1.5 - V2)
-- Gestion avancée des microphones distribués (swarm de smartphones utilisés comme micros de table).
-- Module Conférences & Panels (Q&A public, modération et regroupement de questions).
-- Diarisation vocale biométrique multi-locuteurs avancée.
-- Recherche transversale avancée dans la mémoire organisationnelle ("Qu'avons-nous arbitré sur le projet X ?").
-- Signatures électroniques certifiées et paraphes juridiques avancés.
-- Connecteurs automatiques bots Zoom/Teams/Meet sans passage par le navigateur/mobile.
-
-### 6.3 Hors Périmètre (Out of Scope)
-- Devenir un outil de visioconférence propriétaire concurrent de Teams/Zoom.
-- Devenir un ERP complet ou un gestionnaire de tickets généraliste (type Jira / Asana / ClickUp complet).
-- Remplacement des systèmes de GED d'entreprise (Alfresco, SharePoint) : intégration plutôt que réinvention.
+### 3.5 Concept de *Meeting Type*
+Le comportement d'une séance est paramétré par son `Meeting Type` (CODIR, BOARD, PROJECT_COMMITTEE, WORKSHOP, PANEL, CONFERENCE_SESSION). Ce typage active de façon modulaire les règles de quorum, les workflows de validation, les mécanismes de Q&A ou les gabarits de documents requis.
 
 ---
 
-## 7. Critères de Succès & Métriques
+## 4. Personas Cibles
 
-1. **Efficacité Opérationnelle** : Réduction de plus de 70% du temps nécessaire à la production et diffusion du PV officiel après clôture de séance.
-2. **Taux de Fiabilité des Décisions** : 100% des décisions officielles rattachées à un élément probant vérifiable (zéro décision orpheline non sourcée).
-3. **Résilience Réseau** : Zéro perte d'enregistrement audio lors de sessions coupées ou hors-ligne.
-4. **Suivi d'Exécution** : Plus de 80% des actions issues d'une réunion révisées ou clôturées avant ou pendant la réunion suivante.
+### 4.1 Secrétaire / Gestionnaire de Séance (*Garant du Registre*)
+* **Rôle** : Assistant(e) de direction, secrétaire général(e), PMO, chef de cabinet.
+* **Objectif** : Capter fidèlement les débats, certifier les décisions sans stress, générer les documents officiels sans ressaisir l'intégralité des échanges.
+
+### 4.2 Président / Autorité de Validation (*Le Décideur*)
+* **Rôle** : Directeur Général, Président de séance, Directeur de département.
+* **Objectif** : Arbitrer les décisions officielles, garantir la conformité des résolutions, disposer d'une visibilité directe sur les arbitrages passés et les retards d'actions.
+
+### 4.3 Porteur d'Action (*L'Exécutant*)
+* **Rôle** : Responsable métier, cadre, chef de projet.
+* **Objectif** : Recevoir des actions claires avec date d'échéance et accès immédiat au contexte dans lequel l'engagement a été pris ; mettre à jour son avancement sans friction.
+
+### 4.4 Participant / Contributeur (*Le Membre Actif*)
+* **Rôle** : Participant convoqué, intervenant ou invité.
+* **Objectif** : Consulter l'ordre du jour et les pièces jointes préparatoires, être identifié correctement lors de ses interventions, accéder aux décisions approuvées et participer aux phases de consultation ou de relecture autorisées.
+
+*(Note : Le modérateur/facilitateur de conférence constitue un persona secondaire rattaché aux extensions futures).*
 
 ---
 
-## 8. Vision à Long Terme (2-3 Ans)
+## 5. Découpage du Périmètre (Scope Shielding)
 
-Faire de Reunitool le **Système d'Exploitation de la Gouvernance Institutionnelle et d'Entreprise**. Toute organisation pourra reconstituer l'historique complet de ses choix stratégiques, auditer la chaîne de responsabilité de n'importe quel projet et automatiser la continuité opérationnelle entre comités successifs.
+### 5.1 Cœur de Domaine (Core Domain Invariants)
+* Modèle d'état immuable du *Meeting Record*.
+* Relation `1 MeetingSession -> N CaptureSources`.
+* Chaîne de confiance stricte : `DRAFT_AI` $\rightarrow$ `CONFIRMED_HUMAN` $\rightarrow$ `OFFICIAL / APPROVED`.
+* États réalistes `SPEAKER_UNKNOWN` et `OVERLAPPING_SPEECH`.
+* Abstraction configurable de `Meeting Type`.
+* Boucle de liaison inter-séances (les actions pendantes alimentent la séance suivante).
+
+### 5.2 Périmètre MVP (Focalisé sur l'ICP Gouvernance & Projets)
+1. **Préparation** : Création de réunion, ordre du jour structuré, gestion des présences et rôles, types de réunion initiaux (CODIR, Comités projets, Réunions administratives).
+2. **Capture & Session (Modes Passive & Assisted)** :
+   * Enregistrement local sécurisé sur mobile (fail-safe offline, synchronisation automatique dès retour réseau).
+   * Console web/mobile non-bloquante : horodatage, prise de notes, marquage facultatif en direct (décisions, actions, changement de point d'ordre du jour).
+3. **Ingestion & Assistance IA** :
+   * Ingestion et transcription avec conservation des timestamps.
+   * Détection et suggestion de décisions et d'actions (statut `DRAFT_AI`).
+4. **Revue, Validation & Attribution Hybride** :
+   * Interface de réconciliation pour le secrétaire : confirmation manuelle ou correction des suggestions IA (`CONFIRMED_HUMAN`).
+   * Réattribution simple des locuteurs sur les passages clés (avec tolérance `SPEAKER_UNKNOWN`).
+5. **Génération Documentaire** :
+   * 2 templates initiaux (Relevé de décisions synthétique et Compte Rendu / PV formel).
+   * Cycle d'approbation menant au statut `OFFICIAL / APPROVED` avec export PDF/DOCX.
+6. **Suivi d'Actions Basique** :
+   * Registre des actions (`OPEN`, `IN_PROGRESS`, `DONE`, `BLOCKED`, `CANCELLED`).
+   * Import automatique des actions en cours lors de la préparation de la séance suivante.
+
+### 5.3 Post-MVP (V1.5 - V2)
+* Support complet du multi-microphone distribué (smartphones des participants synchronisés comme réseau de micros).
+* Plugins et adaptateurs pour plateformes distantes (Google Meet, Microsoft Teams, Zoom).
+* Modes de facilitation avancés (demandes de parole, file d'attente d'intervenants).
+* Recherche transversale assistée dans la mémoire organisationnelle (sur données structurées et sources vérifiées).
+* Gestion fine de la confidentialité par point d'ordre du jour ou par document.
+
+### 5.4 Extensions Futures (Modules Spécialisés)
+* **Module Événements & Conférences** : Collecte des questions du public, modération, clustering IA de questions similaires, attribution aux panelistes (extension du moteur de séance, non un outil séparé).
+* Vote électronique sécurisé et gestion automatisée du quorum statutaire.
+* Signature électronique certifiée (eIDAS / normes légales avancées).
+
+### 5.5 Hors Périmètre (Out of Scope)
+* Remplacement d'outils de visioconférence (aucun moteur WebRTC/streaming vidéo propriétaire).
+* Outil de billetterie ou gestion logistique événementielle grand public.
+* Remplacement de systèmes de GED d'entreprise ou de gestionnaires de tickets complexes (Jira/Asana).
+
+---
+
+## 6. Métriques Produit & Hypothèses à Valider
+
+Les cibles opérationnelles sont formulées comme des **hypothèses à tester sur le terrain** :
+1. **Gain de Temps Global** : *Hypothèse* — L'assistance Reunitool divise par au moins 2 le temps total consacré par le secrétaire entre la fin de séance et la publication de la première version diffusable.
+2. **Précision d'Extraction IA** : *Hypothèse* — Au moins 70% des décisions et actions suggérées par l'IA sont jugées pertinentes et validées (avec ou sans ajustement mineur) par le secrétaire.
+3. **Friction d'Usage en Séance** : *Hypothèse* — En mode *Assisted*, le secrétaire effectue moins de 10 interactions manuelles par heure sans que cela n'interrompe son écoute des débats.
+4. **Continuité d'Exécution** : *Hypothèse* — Le rappel automatique des actions en retard lors de la séance suivante augmente significativement le taux de résolution des tâches assignées.
+5. **Résilience Réseau** : *Exigence stricte* — 0% de perte audio lors d'enregistrements réalisés en conditions de connectivité instable ou absente sur les appareils supportés.

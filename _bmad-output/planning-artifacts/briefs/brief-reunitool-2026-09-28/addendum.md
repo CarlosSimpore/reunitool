@@ -1,82 +1,86 @@
 # Addendum au Product Brief: Reunitool
 
-Ce document consigne les réflexions approfondies, contraintes techniques, enseignements du prototype n8n et arbitrages structurants issus de la phase initiale de Discovery.
+Ce document consigne les réflexions approfondies, contraintes de modélisation, enseignements du prototype n8n et arbitrages structurants issus de la révision Discovery BMAD.
 
 ---
 
-## 1. Enseignements & Capitalisation sur le Prototype n8n
+## 1. Distinction Fondamentale : `Initial ICP != Domain Boundary`
 
-Le prototype basé sur n8n a permis de valider la faisabilité technique de plusieurs briques :
-- Extraction audio $\rightarrow$ transcription IA.
-- Génération automatisée de synthèses et comptes rendus par LLM.
-- Intégration Google Drive et expédition de documents.
-- Abandon lucide des canaux WhatsApp/Telegram pour les réunions formelles (inadéquation de sécurité, ergonomie de relecture inadaptée).
+Un écueil classique dans la conception de produit consiste à restreindre le modèle de données et les règles métier aux limites de la première cible commerciale (ICP).
 
-### Ce que n8n a révélé et ses limites en tant que backend :
-1. **Absence d'état transactionnel fin** : n8n excelle dans le passage de payload de webhook en webhook, mais n'est pas conçu pour gérer les permissions dynamiques, les statuts de validation granulaires (`DRAFT_AI` $\rightarrow$ `CONFIRMED` $\rightarrow$ `APPROVED`), les locks de session concurrente ou les modifications en temps réel.
-2. **Absence de modèle de données relationnel auditable** : Le *Meeting Record* requiert un modèle robuste avec intégrité référentielle (liens stricts entre interventions, décisions, actions, participants et pièces jointes).
-3. **Expérience Offline impossible via simple webhook** : La résilience réseau sur le terminal mobile nécessite un stockage local embarqué (IndexedDB / SQLite local) avec synchronisation bidirectionnelle résiliente.
-4. **Positionnement cible de n8n** : n8n doit être cantonné à un rôle de **moteur d'orchestration secondaire et de connecteurs asynchrones** (ex : déclenchement de webhooks externes, archivage batch sur Google Drive, synchronisations avec des outils tiers, notifications email), tandis que le cœur métier et la logique d'état doivent résider dans une API dédiée et sécurisée.
+* **ICP Initial (MVP)** : Organes formels de gouvernance et de direction (CODIR, Conseils, Comités de projet, réunions administratives). Ce choix impose une rigueur maximale sur l'ordre du jour, les rôles, les présences, le formalisme des décisions et la traçabilité documentaire.
+* **Domaine Produit Global** : Gestion et mémoire de **toute séance structurée**. Le domaine est conçu dès le départ pour accueillir sans rupture de modèle d'autres formats de séances (panels, conférences d'experts, consultations publiques, ateliers de travail collaboratifs).
+* **Conséquence de conception** : Le concept de `Meeting Type` permet d'activer sélectivement des modules comportementaux (ex: gestion du quorum pour un conseil, ou modération de questions pour un panel) sans démultiplier les produits ou fragmenter la base de code.
 
 ---
 
-## 2. Analyse Approfondie du Modèle "Meeting Record" & Vérité Hybride
+## 2. Invariances Conceptuelles du Modèle Métier
 
-### 2.1 La Chaîne de Confiance (Truth Tiering)
-Le principal risque d'un produit IA en réunion est l'adoption passive de fausses inférences.
-Reunitool impose un modèle d'état immuable pour chaque affirmation :
+### 2.1 Le *Meeting Record* comme Pivot Métier
+Le *Meeting Record* est l'entité centrale qui agrège l'ensemble des éléments probants d'une réunion. Il n'est délibérément pas qualifié de "relationnel" ou "NoSQL" à ce stade : le choix de la technologie de persistance relève de l'architecture technique ultérieure.
+
+### 2.2 Multi-Sources : `1 MeetingSession -> N CaptureSources`
+Une session de réunion (`MeetingSession`) est une abstraction indépendante des canaux physiques ou virtuels qui l'alimentent.
+* Une session peut agréger un flux audio issu d'un smartphone sur table, un flux audio issu d'un micro de salle et un flux distant via un adaptateur visio (Google Meet / Teams / Zoom).
+* Le système évite ainsi la duplication de sessions lors des réunions hybrides.
+* Même si l'orchestration complète d'un essaim de microphones distribués (*distributed microphone swarm*) est classée en **Post-MVP**, l'invariance conceptuelle est garantie dès la V1.
+
+### 2.3 Continuum d'Intervention en Séance
+Pour concilier les impératifs des réunions réelles où le secrétaire est parfois débordé ou absent, Reunitool refuse le clivage binaire "passif vs directif" et formalise un continuum :
 
 ```text
-[OBSERVATION BRUTE] (Audio, Timestamp, Note brute)
-        │
-        ▼
-[INFÉRENCE IA : DRAFT_AI] (ex: "Action possible pour M. X")
-        │
-        ├── (Rejet / Correction humaine)
-        ▼
-[CONFIRMATION : CONFIRMED_HUMAN] (Validé par le Secrétaire)
-        │
-        ▼
-[OFFICIALISATION : APPROVED_OFFICIAL] (Signé/Approuvé par le Président / Instance)
+[PASSIVE]                               [ASSISTED]                                 [FACILITATED]
+Enregistrement pur               Marqueurs facultatifs                     Orchestration dynamique
+Post-traitement asynchrone       Notes, orateurs, décisions               Demandes de parole, file d'attente
+(Zéro friction en séance)        (Aide au traitement sans blocage)         (Modération & grands groupes)
 ```
 
-### 2.2 Gestion Réaliste des Locuteurs en Milieu Réel
-Les environnements réels interdisent les hypothèses simplistes :
-- **Appareil $\neq$ Locuteur** : Dans une réunion, un participant peut passer son téléphone à son voisin pour qu'il s'exprime. L'identifiant de capture ne doit jamais être verrouillé rigidement à l'identité de l'orateur.
-- **Support explicite des états ambigus** :
-  - `SPEAKER_UNKNOWN` : Privilégier l'honnêteté du système plutôt qu'une attribution hasardeuse.
-  - `OVERLAPPING_SPEECH` : Marquer les segments de cacophonie ou d'interruptions pour permettre au secrétaire d'arbitrer manuellement plutôt que de forcer une transcription hallucinée.
-  - `SELF_INTRODUCTION` : Détection heuristique / IA des formules d'auto-présentation en conférence ("Je suis le Dr X...") pour suggérer la création dynamique d'une fiche intervenant, soumise à validation humaine.
+**Règle d'or de conception** :
+> *« In-session assistance must enhance capture, never become a prerequisite for successful capture. »*
+Le traitement et la production de documents doivent réussir même si aucune interaction n'a eu lieu pendant l'enregistrement.
+
+### 2.4 Stratégie d'Identification Hybride des Locuteurs
+Plutôt que d'attendre une diarisation biométrique parfaite (irréaliste en salle de réunion standard), le système repose sur un ensemble de sources d'identification combinées :
+1. **Tolérance native des inconnus** : `SPEAKER_UNKNOWN` est un état sain et normal.
+2. **Gestion des chevauchements** : `OVERLAPPING_SPEECH` est horodaté et préservé pour arbitrage humain ultérieur, sans halluciner de faux dialogues.
+3. **Suggestions d'inférence IA** : Détection probabiliste basée sur le timbre ou le contexte lexical.
+4. **Métadonnées de plateformes distantes** : Rapprochement automatique via les identifiants de flux connectés (Meet/Zoom/Teams).
+5. **Pointage manuel en direct (Optionnel)** : Le secrétaire clique sur un participant pour associer l'orateur du moment.
+6. **Heuristique d'auto-présentation** : Détection des formules d'introduction ("Bonjour, je suis X...") proposant la création ou l'association d'un intervenant.
+7. **Correction a posteriori** : Réconciliation rapide sur la console web après la réunion.
 
 ---
 
-## 3. Matrice des Capacités : Core MVP vs Post-MVP vs Futurs Modules
+## 3. Positionnement des Modules Post-MVP & Extensions Futures
 
-### Phase A : Core MVP (Focus Gouvernance & Réunions Standards)
-- **Préparation** : Ordre du jour hiérarchique, convocations, attribution des rôles statutaires.
-- **Séance Live** : Console secrétaire (marquage d'actions en direct, pointage de l'ordre du jour).
-- **Audio & Offline** : Enregistrement local fail-safe sur application mobile, buffering local en cas de coupure, synchronisation automatique dès reconnexion.
-- **Traitement & Validation** : Transcription horodatée, extraction assistée de décisions et d'actions, réconciliation visuelle par le secrétaire (`DRAFT_AI` $\rightarrow$ `CONFIRMED`).
-- **Génération & Suivi** : Production de 2 gabarits officiels (Relevé de décisions court + Compte Rendu développé), registre des actions persistant, report des actions en retard sur la séance N+1.
+### 3.1 Adaptateurs & Plugins Externes (Zoom, Teams, Meet)
+Les connecteurs directs aux plateformes de visioconférence (bots participants ou plugins de calendrier) sont positionnés en **Post-MVP**. Ils sont modélisés comme des adaptateurs d'entrée (`CaptureSourceAdapter`), évitant tout couplage fort avec les API d'un éditeur particulier.
 
-### Phase B : Post-MVP (Collaboration Avancée & Hybridation)
-- **Microphone Distribué & Demande de Parole** : File d'attente de prise de parole via l'application mobile, levée de main numérique, smartphone devenant micro actif temporaire.
-- **Sources de Capture Multiples** : Consolidation d'une réunion unique alimentée simultanément par un micro de salle physique et un bot distant (Meet/Teams).
-- **Permissions Fines & Confidentialité Granulaire** : Masquage de sections confidentielles d'ordre du jour ou de transcriptions selon le profil de l'utilisateur (droit d'en connaître).
-- **Recherche RAG / Sémantique Hybride** : Recherche croisée sur la mémoire organisationnelle appuyée sur la base de données structurée (citations exactes et métadonnées) et non sur une recherche vectorielle aveugle.
-
-### Phase C : Module Événementiel & Conférences (Optionnel / Découplé)
-- Moteur de questions du public (soumission mobile, modération, clustering de questions similaires par IA, assignation à un paneliste).
-- Ce module doit impérativement être conçu comme une extension optionnelle du moteur de séance pour ne pas alourdir l'application principale de gouvernance d'entreprise.
+### 3.2 Module Panels & Conférences (Extension Spécialisée)
+La collecte, le regroupement thématique par IA et la modération de questions du public constituent une extension naturelle du moteur de séance.
+* Ce module n'est pas un outil distinct, mais une déclinaison facilitée du cycle de séance.
+* Il est expressément exclu du MVP pour préserver le focus opérationnel sur l'ICP de gouvernance.
+* Les fonctionnalités de billetterie, de gestion de stands ou de streaming vidéo propriétaire sont classées définitivement **Hors Périmètre (Out of Scope)**.
 
 ---
 
-## 4. Analyse des Risques & Stratégies d'Atténuation
+## 4. Capitalisation sur l'Ancien Prototype n8n
 
-| Risque Identifié | Impact | Probabilité | Stratégie d'Atténuation |
-| :--- | :--- | :--- | :--- |
-| **Perte d'enregistrement par panne réseau** | Critique | Élevée | Enregistrement audio écrit directement sur le stockage local du périphérique avant tout streaming ; protocole de reprise sur coupure (*chunked local upload*). |
-| **Hallucination de décisions critiques par l'IA** | Critique | Moyenne | Aucune décision ne peut devenir `CONFIRMED` ou `APPROVED` sans validation manuelle explicite du secrétaire ou de l'autorité compétente. |
-| **Rejet par lourdeur d'usage en séance** | Élevé | Élevée | La console de séance doit pouvoir fonctionner en mode "zéro clic" (simple enregistrement passif) ou en mode "supervisé" selon la disponibilité du secrétaire. |
-| **Complexité de sur-conception (Scope Creep)** | Élevé | Élevée | Isolation stricte du MVP : reporter les fonctionnalités de micro partagé, swarm audio et conférences en Post-MVP. |
-| **Sensibilité et fuite de données confidentielles** | Critique | Faible à Moyenne | Chiffrement au repos et en transit, étanchéité multi-tenant par organisation, absence d'entraînement des modèles IA publics sur les données de réunion. |
+| Domaine | Enseignement du Prototype | Décision Produit Reunitool |
+| :--- | :--- | :--- |
+| **Canaux de messagerie** | Tentative WhatsApp/Telegram inadaptée aux contextes formels. | Abandon confirmé : interfaces dédiées Web & Mobile sécurisées. |
+| **Rôle de n8n** | Utile pour tester des enchaînements d'API et la transcription. | Rétrogradé au rang d'orchestrateur secondaire (webhooks, notifications, archivage). Le cœur métier aura son propre backend. |
+| **Gestion d'état** | Manque de granularité sur les workflows de validation. | Implémentation native de la chaîne de confiance `DRAFT_AI` $\rightarrow$ `CONFIRMED_HUMAN` $\rightarrow$ `OFFICIAL / APPROVED`. |
+
+---
+
+## 5. Cadre Métrique & Hypothèses de Recherche
+
+Les métriques produit ne doivent pas être posées comme des vérités a priori mais comme des hypothèses d'apprentissage à mesurer dès le pilote MVP :
+
+1. **Vitesse de publication utile** : Réduction constatée du délai moyen entre la fin d'une réunion et l'émission du premier document exploitable.
+2. **Taux de fidélité des inférences** : Pourcentage de décisions et d'actions extraites par l'IA acceptées sans réécriture majeure par le secrétaire.
+3. **Taux de corrections requises** : Volume moyen d'éditions manuelles nécessaires sur les attributions d'intervenants et les synthèses de points.
+4. **Persistance des actions** : Proportion d'actions issues d'une séance activement suivies, mises à jour ou clôturées avant la séance suivante.
+5. **Intégrité de capture terrain** : Taux d'incidents d'enregistrement audio nuls sur les terminaux mobiles certifiés en mode hors-ligne.
+6. **Indice de charge mentale** : Mesure de l'effort perçu par le secrétaire lors de l'utilisation de la console en séance (mode *Assisted*).
