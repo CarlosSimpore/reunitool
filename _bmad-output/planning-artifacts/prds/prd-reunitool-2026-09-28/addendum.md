@@ -1,84 +1,93 @@
 # Addendum au PRD: Reunitool
 
-Ce document consigne les détails techniques d'accompagnement, les options architecturales écartées et les éléments de cadrage destinés aux phases ultérieures d'**Architecture Technique** et de **Conception UX**.
+Ce document consigne les pistes d'implémentation exploratoires, les options architecturales écartées et les éléments de cadrage technique destinés aux phases d'**Architecture Technique** et de **Conception UX**.
 
 ---
 
-## 1. Détails Techniques & Recommandations pour l'Architecture
+## 1. Pistes d'Architecture Mobile (NON-NORMATIVE ARCHITECTURE CANDIDATE)
 
-### 1.1 Protocole de Résilience Audio Mobile
-Pour satisfaire l'exigence `NFR-101` (*« Une coupure réseau ne doit pas provoquer de perte de l'enregistrement audio capturé localement sur un appareil supporté »*) :
-* **Format d'enregistrement local** : Chunks de 60 secondes encodés en Opus ou AAC-LC (16 kHz ou 48 kHz mono), conteneurisés de façon autonome (chaque chunk doit être lisible indépendamment sans dépendre du header global d'un conteneur parent).
-* **Base locale de synchronisation** : Table SQLite locale (`chunks`) contenant :
-  * `chunk_id` (UUID)
-  * `session_id` (UUID)
-  * `sequence_index` (entier incrémental)
-  * `file_path` (chemin sécurisé sandbox)
-  * `duration_ms` (60 000 ms typique)
-  * `upload_status` (`PENDING`, `UPLOADING`, `COMPLETED`, `FAILED`)
-  * `retry_count` (entier)
-* **Algorithme d'upload** : File d'attente d'arrière-plan utilisant `WorkManager` (Android) et `NSURLSessionUploadTask` en mode arrière-plan (iOS).
+*Les technologies et paramètres ci-dessous constituent des options d'architecture candidates issues du Deep Recon. Ils ne sont pas des exigences normatives du PRD et seront arbitrés lors de la phase d'Architecture.*
 
-### 1.2 Structure Conceptuelle d'un Rule Pack
-Un Rule Pack (ex: `OHADA_BOARD`) doit être structuré de manière déclarative pour permettre l'ajout futur de règles spécifiques sans recoder le moteur :
+### 1.1 Persistance Progressive Locale & Synchronisation
+* **Segmentation Audio Candidate** : Découpage progressif en blocs autonomes de durée paramétrable (ex: 60 secondes) encodés dans un format compressé efficace (ex: Opus ou AAC-LC), assurant qu'un crash ou une interruption n'altère pas les données antérieures.
+* **Moteur de Stockage Local Candidat** : Utilisation d'une base relationnelle embarquée (ex: SQLite avec abstraction Room sur Android / CoreData sur iOS) pour indexer les métadonnées de synchronisation (`chunk_id`, `session_id`, `index_sequence`, `statut_upload`, `tentatives`).
+* **Gestionnaire d'Arrière-Plan Candidat** : Recours aux mécanismes de tâches différées de l'OS (`WorkManager` sur Android avec `ForegroundService`, `NSURLSessionUploadTask` en mode background sur iOS).
+
+---
+
+## 2. Modèle Déclaratif de Rule Pack (NON-NORMATIVE ARCHITECTURE CANDIDATE)
+
+Exemple de structure déclarative pour un Rule Pack tel que `OHADA_BOARD` (liant les exigences des articles 454, 458 et 459 de l'AUSCGIE) :
 
 ```yaml
 rule_pack_id: OHADA_BOARD
-version: "1.0"
+logical_version: "1.0"
 governing_standard: "OHADA AUSCGIE (Articles 454, 458, 459)"
-statutory_checks:
+evaluation_checks:
   quorum:
     type: "RATIO_PRESENT_MEMBERS"
     legal_basis: "AUSCGIE Article 454"
-    minimum_ratio: 0.50 # Au moins la moitié des administrateurs présents
-    warning_message: "Quorum non atteint : la présence d'au moins la moitié des membres est requise."
+    minimum_ratio: 0.50
+    alert_message: "Quorum non atteint : la présence d'au moins la moitié des membres est requise pour délibérer valablement."
   bureau:
     required_roles:
       - "PRESIDENT"
       - "SECRETARY"
     legal_basis: "AUSCGIE Article 458"
-  attendance_recording:
+  attendance_mentions:
     mandatory_fields:
       - "present_members"
       - "represented_members"
       - "absent_members"
       - "other_participants"
-      - "telecom_incident_log" # Consignation des éventuels incidents techniques
+      - "telecom_incident_log"
     legal_basis: "AUSCGIE Article 458"
   signatures:
     minimum_signers: 2
     required_roles:
       - "PRESIDENT"
-      - "DIRECTOR" # Au moins un administrateur
-    substitute_rule: "En cas d'empêchement du président, au moins deux administrateurs."
+      - "DIRECTOR"
+    substitute_rule: "En cas d'empêchement du président, signature par au moins deux administrateurs."
     legal_basis: "AUSCGIE Article 459"
 ```
 
 ---
 
-## 2. Options Considérées et Justifications des Rejets
+## 3. Matrice des Capacités Découplées (`Role != Permission`)
 
-| Option Envisagée | Décision | Justification Documentée |
-| :--- | :--- | :--- |
-| **Bots Meet/Zoom/Teams en MVP** | **Rejetée** | Coût d'infrastructure disproportionné (machines virtuelles Windows pour Teams), instabilité de l'API Meet en Preview, risque de blocage par les administrateurs IT d'entreprises. Remplacé par l'import audio/transcript et la capture autonome. |
-| **Intégrateur tiers Recall.ai** | **Rejetée** | Coût variable par minute rendant le modèle économique instable dès la phase pilote, et création d'une dépendance externe critique sur le cœur du service. |
-| **Microphones distribués en swarm** | **Rejetée (R&D Future)** | La dérive d'horloge physique (*clock drift* de 5 à 50 ppm) désynchronise les flux audio de smartphones grand public, générant des artefacts destructeurs pour l'ASR sans algorithme lourd de compensation de phase. |
-| **Biométrie vocale pour identification** | **Rejetée** | Donnée biométrique sensible soumise à des exigences réglementaires lourdes (RGPD Art. 9, Convention de Malabo Art. 14, CIL). Complexité non rentabilisée au MVP. |
-| **Gestion de tâches type Jira/Gantt** | **Rejetée** | Reunitool s'arrête aux engagements de séance et à la boucle de continuité N $\rightarrow$ N+1. La gestion de projet opérationnelle relève d'outils spécialisés. |
+Pour éviter de figer les autorisations dans les titres de postes, l'architecture implémentera une gestion par capacités discrètes :
+
+```text
+[Utilisateur] ──(appartient à)──> [Organisation]
+     │
+     └──(reçoit dans une Séance)──> [Rôle de Séance : ex. Secrétaire]
+                                            │
+                                            └──(octroie un Bundle par défaut)
+                                                    ├── meeting.manage
+                                                    ├── capture.control
+                                                    ├── transcript.review
+                                                    ├── decision.confirm
+                                                    └── document.submit
+```
 
 ---
 
-## 3. Matrice de Traçabilité des Exigences
+## 4. Relations d'Évolution Métier
 
-| Besoin Cadré (Product Brief / Recon) | Exigence Fonctionnelle PRD | Matrice d'États / Règle Associée |
-| :--- | :--- | :--- |
-| Entité pivot unifiée de gouvernance | **FR-101**, **FR-103** | Cycle de vie `Meeting Lifecycle` |
-| Zéro perte audio en mobilité hors-ligne | **FR-201**, **FR-202**, **FR-203** | `NFR-101`, `NFR-102`, `NFR-103`, `POC-1` |
-| Importation visio sans bot distant | **FR-204** | Ingestion audio / alignement transcript |
-| Vérité et intégrité des décisions | **FR-302**, **FR-401** | `Truth Tiering` (`DRAFT_AI` $\rightarrow$ `CONFIRMED` $\rightarrow$ `OFFICIAL`) |
-| Ancrage probant et lecteur synchronisé | **FR-402** | `NFR-301` (< 250 ms latence calage) |
-| Tolérance d'attribution locuteurs | **FR-301**, **FR-403** | États `SPEAKER_UNKNOWN` et `OVERLAPPING_SPEECH` |
-| Documents statutaires 4D | **FR-501**, **FR-502** | Séparation Déterministe vs Narratif |
-| Assistance à la conformité procédurale | **FR-503** | Modèle `Rule Pack` (OHADA / CODIR) |
-| Verrouillage officiel et versions | **FR-601**, **FR-602** | Audit trail & immuabilité v1.0 |
-| Continuité des décisions en séance | **FR-701**, **FR-702** | Boucle N $\rightarrow$ N+1 |
+Pour concilier l'immutabilité d'un document officiel publié et l'évolution dynamique des décisions d'une organisation :
+
+```mermaid
+graph TD
+    M1["Meeting Record 1 (PV v1.0 - Officiel Immuable)"]
+    D1["Décision #1 : Budget projet X validé à 50M"]
+    M1 --> D1
+    
+    M2["Meeting Record 2 (PV v1.0 - Séance ultérieure)"]
+    D2["Décision #4 : Budget projet X porté à 70M"]
+    M2 --> D2
+    
+    D2 -. "amends / supersedes" .-> D1
+```
+
+* Chaque artefact officiel reste figé dans son état historique certifié.
+* Le graphe relationnel métier permet de reconstituer l'état de droit ou d'arbitrage à un instant $T$ sans jamais altérer rétroactivement le compte rendu de la réunion passée.
