@@ -2,7 +2,7 @@
 title: "UX Experience Specification: Reunitool"
 created: 2026-09-28
 updated: 2026-09-28
-status: final
+status: UX BASELINE (TO VALIDATE VIA PROTOTYPES)
 author: Sally (UX Designer)
 ---
 
@@ -20,9 +20,9 @@ L'expérience utilisateur en réunion est conçue pour tolérer le silence inter
 
 ### 1.3 Modèles Mentaux Utilisateurs
 1. **Le Secrétaire (Mariam)** : Vit sous tension pendant la séance. Son modèle mental n'est pas "d'utiliser un logiciel", mais de **ne rien rater d'important** et de **ne pas perdre son enregistrement**. L'interface mobile doit être un sanctuaire de calme (zéro distraction, zéro notification intrusive).
-2. **Le Président (Idrissa)** : Décideur pressé. Son modèle mental est celui du **parafeur officiel** : il veut voir en un coup d'œil les décisions arrêtées, les anomalies de complétude signalées par le Rule Pack, et signer formellement d'un geste.
+2. **Le Président (Idrissa)** : Décideur pressé. Son modèle mental est celui de **l'approbation exécutive officielle** : il veut voir en un coup d'œil les décisions arrêtées, les anomalies de complétude signalées par le Rule Pack, et approuver la version officielle pour publication (sans confusion avec une signature électronique certifiée, cette dernière restant gérée de manière externe ou post-MVP).
 3. **Le Porteur d'Action (Patrick)** : Exécutant opérationnel. Son modèle mental est un **carnet d'engagements sourcés** : *« Qu'ai-je promis ? Pour quand ? Pourquoi ? »*. Il a besoin d'accéder au contexte oral exact de son engagement sans relire un PV de 15 pages.
-4. **Le Contributeur (Aïcha)** : Membre d'instance. Son modèle mental est la **consultation préparatoire et la transparence des délibérations** publiées.
+4. **Le Contributeur (Aïcha)** : Membre d'instance. Son modèle mental est la **consultation préparatoire et la transparence des délibérations** publiées. Note de sécurité : les participants ordinaires n'ont pas accès à la piste d'audit détaillée interne du secrétaire (`Role != Permission` ; droit `audit.read` distinct).
 
 ---
 
@@ -47,17 +47,19 @@ L'expérience utilisateur en réunion est conçue pour tolérer le silence inter
 │       ├── Onglet Conduite / Enregistrement (Statut de capture, sources, imports)
 │       ├── Onglet Espace de Réconciliation (Audio, Transcript, Inférences IA, Preuves)
 │       ├── Onglet Documents & Procès-Verbaux (Gabarits 4D, Champs déterministes, Récit, Exports)
-│       └── Onglet Piste d'Audit (Historique chronologique immuable des événements)
+│       └── Onglet Piste d'Audit (Historique chronologique immuable des événements - Habilité `audit.read`)
 │
-├── 3. Registre d'Actions de l'Organisation (Action Register)
-│   ├── Vue tabulaire des engagements (Responsable, Titre, Séance source, Échéance, Statut)
-│   └── Filtres contextuels (Par porteur, en retard, séance N / N+1)
+├── 3. Registres d'Actions
+│   ├── Registre de Séance (MVP MUST - rattaché à chaque réunion)
+│   ├── "Mes Actions" (MVP MUST - vue personnelle pour chaque utilisateur)
+│   └── Registre Global Organisationnel (SCOPE TO VALIDATE / MVP SHOULD - reporting transverse, relances globales, export)
 │
 ├── 4. Bibliothèque Documentaire (Official Archive)
 │   └── Procès-verbaux et Relevés approuvés (`OFFICIAL_PUBLISHED`) avec chaînes d'amendements
 │
 └── 5. Administration de l'Organisation (Réservé aux profils habilités)
     ├── Annuaire des Membres & Attribution des Profils
+
     ├── Gestion des Modèles de Réunion (Meeting Types)
     ├── Configuration des Compliance Rule Packs (ex: OHADA_BOARD @ v1.0)
     └── Paramétrage de la Politique de Rétention (Retention Policy)
@@ -114,67 +116,87 @@ L'expérience utilisateur en réunion est conçue pour tolérer le silence inter
 
 ### 4.1 Anatomie de l'Écran en Mode PASSIVE
 * **En-tête (Status Bar Métier)** :
-  * Badge de connectivité rassurant : `● Local Sécurisé` (vert/ambre) ou `☁ Synchronisé`.
+  * Badge d'état de persistance observé : `● Enregistrement local actif` (vert sobre) ou `⏳ En attente de sync` ou `✓ Synchronisé`.
   * Indicateur de batterie résiduelle et espace mémoire disponible estimé en heures de capture.
 * **Zone Centrale (Affichage Ambiant Calme)** :
   * Titre de la séance en cours (ou *« Réunion improvisée du 28/09 »*).
-  * Chronomètre géant discret : `01:24:12` avec onde sinusoïdale subtile attestant de la captation acoustique effective (l'utilisateur sait que le micro capte sans animation agressive).
-  * Indication d'état : *« Enregistrement local en cours — Vous pouvez verrouiller votre écran. »*
+  * Chronomètre géant discret (taille indicative ~56px) avec onde acoustique subtile attestant de la captation effective sans animation agressive.
+  * Indication d'état précis : *« Enregistrement local actif — Vous pouvez verrouiller votre écran. »*
 * **Zone Inférieure (Contrôle Sécurisé)** :
-  * Bouton d'arrêt distinct : **« Glisser ou Maintenir pour Clôturer »** (Hold-to-Stop 2 secondes) pour interdire tout arrêt accidentel par inadvertance.
+  * Bouton d'arrêt distinct : **« Maintenir pour Clôturer »** (Pattern *Hold-to-Stop*, cible initiale de 2 secondes à valider lors des tests d'ergonomie et d'accessibilité motrice ; tester 1.5s vs 2s vs confirmation modale). Règle produit : *L'arrêt d'une séance doit exiger une action intentionnelle hautement résistante aux manipulations accidentelles.*
   * Bouton d'accès optionnel au mode assisté : *« Afficher la console d'assistance (Assisted) »*.
+* **Contrôles physiques** : L'utilisation des touches matérielles (boutons de volume) est explicitement **exclue du périmètre MVP** (hétérogénéité des OS, conflits de contrôle audio, découvrabilité) et réservée à des explorations expérimentales futures.
 
 ### 4.2 Anatomie du Tiroir ASSISTED (Action Sheet Contextuelle)
-Lorsque le secrétaire déploie le mode assisté, une rangée inférieure de **5 pilules d'action rapide** apparaît au-dessus du contrôleur audio :
+Lorsque le secrétaire déploie le mode assisté, un tiroir d'actions rapides apparaît au-dessus du contrôleur audio.
+*Hypothèse initiale pour prototype : **jusqu'à 5 actions rapides prioritaires candidates*** :
 1. **Pilule [Ordre du Jour]** : Affiche le point actif (ex: *« Point 2 : Budget »*). Un tap ouvre un sélecteur vertical compact pour changer de point ou ajouter un point improvisé.
-2. **Pilule [Orateur]** : Affiche *« Orateur : [Inconnu] »*. Un tap ouvre la liste des 5 participants récents pour pointer l'orateur en 1 seconde.
+2. **Pilule [Orateur]** : Affiche *« Orateur : [Inconnu] »*. Un tap ouvre la liste des participants récents pour pointer l'orateur rapidement.
 3. **Pilule [Décision]** : Un tap rapide pose un marqueur d'arbitrage horodaté (`01:24:55 - Décision potentielle`). Un appui long permet de dicter ou saisir une phrase courte.
 4. **Pilule [Action]** : Ouvre un micro-dialogue non modal : Sélection du porteur parmi les participants + libellé bref.
 5. **Pilule [Note]** : Permet de saisir une note textuelle horodatée servant d'ancre prioritaire.
+
+*Note de validation ergonomique : Le prototype mesurera l'usage effectif, le taux d'erreur, le temps de détournement du regard et la pertinence selon le type de réunion. Le nombre final d'actions et leur typologie pourront être réduits ou adaptés selon les données de test.*
 
 ---
 
 ## 5. Parcours du Démarrage Rapide : « Start Meeting Now » (P0-M2)
 
-Pour les réunions d'urgence ou impromptues, la friction d'entrée est réduite à zéro :
+Pour les réunions d'urgence ou impromptues, la friction d'entrée est réduite au minimum :
 
 ```text
 [Écran d'Accueil Mobile]
        │
-       ▼ (1 Tap sur le FAB rouge « DÉMARRER MAINTENANT »)
+       ▼ (1 Tap sur le bouton principal « DÉMARRER MAINTENANT »)
 [Écran de Capture Immédiat]
        │
        ├── Le micro enregistre dès la première seconde (t=0)
        ├── Titre automatique : "Séance improvisée du 28 Sept. 14h30"
        └── Notification discrète en bas d'écran :
-           « Enregistrement actif. Vous pourrez associer un ordre du jour
+           « Enregistrement local actif. Vous pourrez associer un ordre du jour
               et des participants pendant ou après la séance. »
 ```
+*(Hypothèse cible pour le prototype : accès et démarrage effectif de capture en < 3 secondes).*
 
 ---
 
-## 6. États Réseau, Offline & Synchronisation : Le Langage Rassurant
+## 6. États Réseau, Offline & Synchronisation : Refléter l'État Observé
 
-L'expérience hors-ligne de Reunitool est conçue pour être **apaisante et déterministe** :
+L'UX de Reunitool refuse la sur-rassurance artificielle (ex: *« Votre audio est en sécurité »*) et communique avec rigueur **l'état technique réel et vérifié** :
 
-| État Système | Badge Visuel Mobile | Message Utilisateur (Microcopy) | Comportement Système |
+| État Système Observé | Badge Visuel Mobile | Message Utilisateur (Microcopy Précise) | Comportement Système Sous-jacent |
 | :--- | :--- | :--- | :--- |
-| **Enregistrement Offline** | 🟢 `● Local Sécurisé` | *« Enregistré sur l'appareil. Aucun réseau nécessaire, votre audio est en sécurité. »* | Écriture continue sur stockage interne. Téléversement en pause. |
-| **Synchronisation en cours** | 🔄 `☁ Synchronisation...` | *« Réseau rétabli. Envoi des données vers le serveur sécurisé (85%). »* | Upload par blocs en tâche de fond. Chunks locaux conservés. |
-| **Séance synchronisée** | ☁️ `✓ Enregistré & Synchronisé` | *« Données transmises avec succès. Traitement serveur prêt. »* | Données consolidées sur le serveur. Conservation locale selon Retention Policy. |
-| **Incident / Reprise (Recovery)** | ⚠️ `⚠️ Récupération disponible` | *« Une séance précédente a été interrompue. 1h42 d'audio sont prêtes à être traitées. »* | Bouton d'action directe : « Reprendre » ou « Finaliser la séance ». |
+| **RECORDING** | 🟢 `● Enregistrement local actif` | *« Capture audio en cours sur l'appareil. »* | Écriture continue sur stockage local. |
+| **SAVED LOCALLY** | 🟢 `● Enregistré localement` | *« Données de séance persistées sur cet appareil. »* | Fichiers audio et métadonnées scellés localement. |
+| **NETWORK UNAVAILABLE** | ⚪ `○ Réseau absent` | *« Connexion indisponible — la capture continue sur cet appareil. »* | Téléversement en pause, fonctionnement local complet. |
+| **SYNC PENDING** | ⏳ `⏳ En attente de sync` | *« Enregistrement local terminé. En attente de connexion pour transfert. »* | Session fermée localement, prête pour téléversement dès reprise réseau. |
+| **SYNCING** | 🔄 `🔄 Synchronisation...` | *« Transfert vers le serveur en cours (85%). »* | Téléversement par blocs chiffrés en tâche de fond. Chunks locaux conservés. |
+| **SYNCED** | ☁️ `✓ Synchronisé` | *« Données transmises au serveur. Traitement disponible sur poste de travail. »* | Données consolidées sur le serveur. Conservation locale selon politique de rétention. |
+| **RECORDING INTERRUPTED**| ⚠️ `⚠️ Enregistrement interrompu` | *« La captation a été suspendue par le système d'exploitation. »* | Notification immédiate avec option de reprise manuelle ou automatique. |
+| **RECOVERY AVAILABLE** | ⚠️ `⚠️ Récupération disponible` | *« Une séance précédente a été interrompue. 1h42 d'audio sont prêtes à être traitées. »* | Bouton d'action directe : « Reprendre » ou « Finaliser la séance ». |
+| **STORAGE LOW** | ⚠️ `⚠️ Espace stockage faible` | *« Moins de 500 Mo disponibles. Veuillez libérer de l'espace ou clôturer la séance. »* | Alerte préventive avant saturation de la mémoire interne. |
+| **MICROPHONE UNAVAILABLE**| 🚫 `🚫 Micro indisponible` | *« Le micro est utilisé par une autre application ou non autorisé. »* | Alerte immédiate bloquante invitant à vérifier les permissions OS. |
 
 ---
 
-## 7. Gestion des Interruptions en Séance
+## 7. Gestion des Interruptions OS (Appels Entrants, Alertes Système)
+
+Principe fondamental :
+> **« Never imply continuous capture when continuity cannot be proven. »**
+L'application ne promet jamais une continuité magique face aux événements imprévisibles de l'OS.
+
+**Flux UX générique face aux interruptions** :
+`Capture active` $\rightarrow$ `Interruption OS détectée (appel téléphonique entrant, alarme, etc.)` $\rightarrow$ `Observation et affichage de l'état réel` $\rightarrow$ `Reprise dès que techniquement possible` $\rightarrow$ `Notification claire de tout intervalle incertain ou manquant`.
 
 1. **Appel téléphonique entrant** :
-   * L'application intercepte la suspension micro par l'OS.
-   * L'écran affiche un bandeau ambre : *« Enregistrement suspendu (Appel entrant). Vos 42 premières minutes sont sauvegardées. »*
-   * Deux boutons d'action : « Reprendre l'enregistrement » et « Clôturer définitivement la séance ».
+   * L'application intercepte la suspension du flux audio par l'OS.
+   * L'écran affiche un bandeau d'alerte précis : *« Enregistrement suspendu (Appel entrant). 42 minutes enregistrées localement avant l'appel. »*
+   * À la clôture de l'appel, si la reprise est possible, l'interface signale clairement la discontinuité :
+     `Intervalle incertain détecté : 14:32:08 – 14:32:31 (audio non capté pendant l'appel)`.
+   * Deux boutons d'action explicites : « Reprendre l'enregistrement » et « Clôturer la séance ».
 2. **Décharge batterie imminente (Batterie < 5%)** :
-   * Alerte sonore discrète et vibration.
-   * Message : *« Batterie critique. Tous les segments sont enregistrés sur disque. Branchez l'appareil ou clôturez la séance pour sécuriser le traitement. »*
+   * Alerte sonore discrète et vibration haptique.
+   * Message : *« Batterie critique (<5%). Données écrites sur le disque local jusqu'à cette seconde. Branchez l'appareil pour poursuivre. »*
 
 ---
 
@@ -217,20 +239,42 @@ L'écran de réconciliation post-séance refuse l'écueil du cockpit à 4 pannea
 * **Revue Séquentielle Sans Friction (Card Flow)** :
   * Le secrétaire peut traiter la file carte par carte à l'aide de raccourcis clavier (`Entrée` pour Confirmer, `Suppr` pour Rejeter, `Espace` pour réécouter l'extrait de preuve de 15s).
   * **Interdiction stricte de validation en masse aveugle** pour les décisions formelles.
+* **Réattribution Groupée Sécurisée des Locuteurs (Cluster Reassignment)** :
+  * Ne jamais supposer `SPEAKER_02 == Mamadou` avec certitude automatique après une seule correction.
+  * Interaction de revue assistée :
+    * L'interface indique : *« 14 segments probablement associés à ce cluster (indice de confiance disponible) »*.
+    * Contrôles : `[Prévisualiser les segments]` `[Appliquer à la sélection]` `[Appliquer aux correspondances probables]` `[Annuler]`.
+    * Possibilité d'exclure manuellement des segments ambigus avant application.
+    * Réversibilité complète (`Undo`) et traçabilité systématique dans la piste d'audit.
 
 ---
 
 ## 9. Langage Visuel du Truth Tiering
 
 Les états de véracité ne doivent **jamais** être distingués uniquement par la couleur. Ils combinent quatre signaux cognitifs :
+> **Formule : `Icon/Shape + Text Label + Visual Treatment + Provenance`**
 
-| Statut d'Intégrité | Icône | Préfixe Textuel | Traitement Graphique | Signification Métier |
-| :--- | :---: | :--- | :--- | :--- |
-| **DRAFT_AI** | 🤖 | `Suggestion IA :` | Bordure pointillée violette, fond tramé léger | Inférence algorithmique. N'engage en rien l'organisation. |
-| **UNCERTAIN** | ⚠️ | `Arbitrage Incertain :` | Bordure ambre, badge point d'exclamation | Débat ambigu ou absence de formule claire. Revue requise. |
-| **CONFIRMED_HUMAN** | 👤 | `Confirmé :` | Bordure pleine bleue, fond plein neutre | Vérifié et validé par le Secrétaire de séance. |
-| **OFFICIAL_APPROVED** | 🛡️ | `Officiel Approuvé :` | Bordure verte pleine, badge bouclier officiel | Approuvé par l'autorité compétente. Artefact historique figé. |
-| **DISCARDED** | ✕ | `Rejeté :` | Texte barré, grisé, replié par défaut | Écarté par le secrétaire. Conservé uniquement en audit. |
+*(Note sur l'iconographie : Les symboles 🤖, 👤, 🛡️, ⚠️ ci-dessous constituent des représentations conceptuelles pour les spécifications de cadrage. L'iconographie finale accessible sera définie dans le Design System final).*
+
+### 9.1 États Spécifiques par Objet Métier (Alignement PRD Normalisé)
+
+Le produit ne plaque pas une state machine unique universelle sur des objets de nature différente :
+
+#### A. Inférences & Extractions (Speech-to-Text & Analyse IA)
+* **`DRAFT_AI`** : `[Icon IA] Suggestion IA :` | Bordure pointillée | Fond tramé violet clair | Inférence algorithmique brute non vérifiée.
+* **`UNCERTAIN / NEEDS_REVIEW`** : `[Icon Alerte] Arbitrage Requis :` | Bordure ambre | Fond jaune doux | Débat ambigu, chevauchement (`OVERLAPPING_SPEECH`), locuteur non identifié (`SPEAKER_UNKNOWN`).
+* **`CONFIRMED_HUMAN`** : `[Icon Humain] Confirmé :` | Bordure pleine bleue | Fond neutre | Vérifié, corrigé ou validé par le Secrétaire de séance.
+* **`DISCARDED`** : `[Icon Rejet] Rejeté :` | Texte barré, grisé | Écarté par l'opérateur, conservé uniquement en audit.
+
+#### B. Décisions & Résolutions Métier
+* **`PROPOSED`** : Arbitrage formulé lors des débats ou annoté en séance, en attente de formalisation.
+* **`RATIFIED`** : Décision actée et validée par le secrétaire dans le relevé de séance.
+* **`OFFICIAL`** : Décision publiée dans un document officiel approuvé par l'autorité compétente.
+
+#### C. Documents & Procès-Verbaux
+* **`DRAFT`** : Document de travail en cours d'assemblage ou d'édition narrative.
+* **`REVIEWED`** : Version finalisée par le secrétaire et transmise pour approbation exécutive.
+* **`OFFICIAL_PUBLISHED`** : Version officielle approuvée, scellée de manière immuable pour diffusion.
 
 ---
 
@@ -242,11 +286,12 @@ Dans l'onglet Documents de la console Web, l'interface scinde clairement les deu
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │ GABARIT ACTIF : Procès-Verbal Officiel CODIR (Format Développé)            │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ 🔒 CHAMPS DÉTERMINISTES (Issus directement du Meeting Record - Non altérés)│
+│ 🔒 PROJECTIONS DÉTERMINISTES (Directement issues du Meeting Record)         │
 │ • Date & Lieu : 28 Septembre 2026, Siège Social, Salle du Conseil           │
 │ • Bureau : Idrissa (Président), Mariam (Secrétaire)                        │
-│ • Quorum : 6 membres présents sur 8 (Condition Art. 454 respectée)         │
+│ • Quorum : Contrôle réussi selon OHADA_BOARD @ v1.0 (6/8 présents)         │
 │ • Scrutins : Résolution #1 adoptée à l'unanimité (6 voix pour)              │
+│ [Modifier dans le Meeting Record...] (Traçabilité audit systématique)       │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ ✍️ RÉCIT NARRATIF GÉNÉRÉ (Assisté par IA - Entièrement éditable par l'humain)│
 │                                                                             │
@@ -257,40 +302,48 @@ Dans l'onglet Documents de la console Web, l'interface scinde clairement les deu
 │                                                                             │
 │ [Bouton : Régénérer la synthèse] [Bouton : Réinitialiser au texte d'origine] │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ ACTIONS : [👁 Prévisualiser PDF] [📥 Exporter DOCX] [Soumettre pour Signature] │
+│ ACTIONS : [👁 Prévisualiser PDF] [📥 Exporter DOCX] [Transmettre pour Revue]  │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
+
+* **Principe d'intégrité déterministe** :
+  * **`LLM must not rewrite deterministic fields.`** L'IA ne peut en aucun cas reformuler ou interpoler les présences, le quorum, les mentions de bureau ou les résultats de scrutin.
+  * Avant approbation, si une donnée déterministe est inexacte, la modification s'opère au niveau du `Meeting Record` avec traçabilité d'audit, ce qui met à jour dynamiquement la projection documentaire.
 
 ---
 
-## 11. Expérience d'Approbation du Président (Surface Critique P0-W3)
+## 11. Surface d'Approbation Officielle (Surface Critique P0-W3)
 
-Le Président (Idrissa) dispose d'une interface épurée type **« Parafeur Exécutif »** :
+Le Président (Idrissa) dispose d'une interface épurée dédiée à l'approbation exécutive (sans prétention de signature électronique certifiée au MVP) :
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ PARAFEUR OFFICIEL : Approbation du PV de Conseil du 28/09                   │
+│ CONSOLE D'APPROBATION : Revue du Procès-Verbal de Conseil du 28/09          │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ 1. ÉVALUATION DE COMPLÉTUDE : Rule Pack OHADA_BOARD @ v1.0                  │
-│    ✓ Quorum statutaire atteint (6/8 présents)                               │
+│ 1. ÉVALUATION DE COMPLÉTUDE : Contrôle réussi selon OHADA_BOARD @ v1.0      │
+│    ✓ Condition de quorum du Rule Pack satisfaite (6/8 membres présents)     │
 │    ✓ Mentions de bureau complètes                                           │
-│    ✓ 2 signatures attendues (Président + 1 Administrateur)                  │
+│    ℹ Signatures formelles attendues selon statuts : 2 (Président + Admin)  │
+│      État : Enregistrement externe requis post-publication                  │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ 2. RELEVÉ DES DÉCISIONS SOUMISES À FORMALISATION :                         │
+│ 2. RELEVÉ DES DÉCISIONS SOUMISES À PUBLICATION :                            │
 │    • Décision 1 : Lancement officiel du plan de recrutement 2027           │
 │    • Décision 2 : Budget de la campagne digitale arrêté à 10 000 000 FCFA   │
-│    • Décision 3 : Approbation sans réserve des comptes intermédiaires        │
+│    • Décision 3 : Approbation des comptes intermédiaires                    │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ 3. ACTIONS ENGAGÉES : 4 actions assignées (Patrick: 2, Mamadou: 1, Aïcha: 1) │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ 4. PRÉVISUALISATION DU DOCUMENT OFFICIEL FINAL (PDF généré)                 │
+│ 4. PRÉVISUALISATION DU DOCUMENT OFFICIEL FINAL (Document projeté / PDF)     │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ DÉCISION FORMELLE DU PRÉSIDENT :                                            │
-│ [Demander des Corrections]              [✓ APPROUVER & SIGNER LE DOCUMENT]   │
+│ DÉCISION EXÉCUTIVE DU PRÉSIDENT :                                           │
+│ [Demander des Corrections]          [✓ APPROUVER COMME VERSION OFFICIELLE]  │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-* Un clic sur « Approber & Signer » ouvre une boîte de confirmation solennelle : *« En confirmant, ce procès-verbal sera scellé au statut officiel v1.0. Toute modification ultérieure nécessitera un acte rectificatif formel. »*
+* **Règles de vocabulaire juridique & Rule Pack** :
+  * Le produit évalue les données selon une règle de conformité configurée (`Contrôle réussi selon OHADA_BOARD @ v1.0`), il ne rend pas de jugement juridique autonome et ne garantit pas une "conformité légale absolue".
+  * Les signatures juridiques requises par les statuts sont affichées dans leur état propre (`Signatures attendues` : `Pending`, `Recorded`, `External`, `Not applicable`).
+  * L'approbation applicative par le Président fait passer le document au statut `OFFICIAL_PUBLISHED`, avec historique immuable et conservation de la piste d'audit.
 
 ---
 
@@ -328,54 +381,59 @@ Lors de la création de la séance N+1, un bloc contextuel apparaît dans l'édi
 
 | ID Écran | Nom de la Surface | Plateforme | Persona Principal | Rôle & Objectif | Action Primaire | Actions Secondaires | Criticité |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **SCR-M01** | Accueil Opérationnel | Mobile | P-1, P-3, P-4 | Vue du jour, statut sync, accès actions | Start Meeting Now | Ouvrir séance du jour, voir mes actions | `MVP MUST` |
-| **SCR-M02** | Capture Passive (Ambiance) | Mobile | P-1 | Enregistrement calme, voyant, audio safe | Hold-to-Stop (2s) | Ouvrir mode Assisted, verrouiller écran | `MVP MUST` |
-| **SCR-M03** | Console Assisted (Tiroir) | Mobile | P-1 | Marquage live rapide (orateur, décision) | Pointer Orateur | Marquer Décision/Action, changer point | `MVP MUST` |
-| **SCR-M04** | Mes Engagements Mobile | Mobile | P-3 | Suivi personnel des tâches de réunion | Changer Statut | Écouter preuve audio, ajouter note | `MVP MUST` |
+| **SCR-M01** | Accueil Opérationnel | Mobile | P-1, P-3, P-4 | Vue du jour, statut persistance observé, actions | Démarrer Maintenant | Ouvrir séance du jour, mes actions | `MVP MUST` |
+| **SCR-M02** | Capture Passive (Ambiance) | Mobile | P-1 | Enregistrement calme, voyant, état persistance réel | Hold-to-Stop (~2s cible) | Ouvrir mode Assisted, verrouiller écran | `MVP MUST` |
+| **SCR-M03** | Console Assisted (Tiroir) | Mobile | P-1 | Marquage live rapide (jusqu'à 5 actions candidates)| Pointer Orateur | Marquer Décision/Action, changer point | `MVP MUST` |
+| **SCR-M04** | Mes Engagements Mobile | Mobile | P-3 | Suivi personnel des tâches assignées (My Actions) | Changer Statut | Écouter preuve audio, ajouter note | `MVP MUST` |
 | **SCR-W01** | Tableau de Bord Personnel | Web | P-1, P-2 | Cockpit des urgences et séances | Planifier Séance | Accéder à la revue, voir approbations | `MVP MUST` |
-| **SCR-W02** | Préparation & Ordre du Jour | Web | P-1 | Structuration ordre jour, rôles, Rule Pack | Envoyer Convocations | Ajouter pièces jointes, importer N->N+1 | `MVP MUST` |
-| **SCR-W03** | Espace de Réconciliation | Web | P-1 | Réconciliation audio / transcript / inférences | Confirmer Inférence | Réécouter extrait, réattribuer orateur | `MVP MUST` |
-| **SCR-W04** | Espace Documentaire 4D | Web | P-1 | Édition récit, contrôle déterministe, export | Exporter PDF/DOCX | Soumettre pour approbation, régénérer | `MVP MUST` |
-| **SCR-W05** | Parafeur d'Approbation | Web | P-2 | Contrôle Rule Pack et signature officielle | Approuver & Signer | Demander corrections, feuilleter PDF | `MVP MUST` |
-| **SCR-W06** | Registre d'Actions Global | Web | P-1, P-2, P-3 | Vue consolidée des engagements | Filtrer par Statut | Relancer porteur, exporter tableau | `MVP MUST` |
-| **SCR-W07** | Admin & Rule Packs | Web | Org Admin | Paramétrage organisation, modèles, purge | Activer Rule Pack | Gérer membres, définir rétention | `MVP MUST` |
+| **SCR-W02** | Préparation & Ordre du Jour | Web | P-1 | Structuration, rôles, Rule Pack, actions N->N+1 | Envoyer Convocations | Ajouter pièces, voir registre de séance | `MVP MUST` |
+| **SCR-W03** | Espace de Réconciliation | Web | P-1 | Réconciliation audio / transcript / inférences | Confirmer Inférence | Réécouter extrait, réattribuer cluster | `MVP MUST` |
+| **SCR-W04** | Espace Documentaire 4D | Web | P-1 | Édition récit, projections déterministes, export | Exporter PDF/DOCX | Transmettre pour approbation, régénérer | `MVP MUST` |
+| **SCR-W05** | Surface d'Approbation Officielle | Web | P-2 | Évaluation Rule Pack et approbation officielle | Approuver Version Officielle | Demander corrections, examiner document | `MVP MUST` |
+| **SCR-W06** | Reporting Organisationnel Actions| Web | P-1, P-2, P-3 | Reporting consolidé transverse (toutes séances) | Filtrer / Exporter | Relance globale, analyse d'avancement | `SCOPE TO VALIDATE / MVP SHOULD` |
+| **SCR-W07** | Admin & Rule Packs | Web | Org Admin | Paramétrage organisation, modèles, purge | Activer Rule Pack | Gérer membres, permissions, rétention | `MVP MUST` |
+
+*Note sur le périmètre des Actions au MVP* :
+* **MVP MUST** : `Mes Actions` (personnelles, `SCR-M04` et cockpit), `Actions de la Séance` (rattachées au Meeting Record dans `SCR-W02`), et `Continuité N → N+1` (préparation de la séance suivante).
+* **SCOPE TO VALIDATE / MVP SHOULD** : `SCR-W06` (vue transverse exhaustive multi-séances, relances globales, export consolidé organisationnel), soumis à arbitrage final PO lors des tests prototypes.
 
 ---
 
 ## 14. Réponses aux 10 Questions de Cadrage UX
 
 1. **Le bouton Record mérite-t-il une destination centrale sur mobile ?**
-   * *Réponse UX* : **Oui**, sous la forme d'un Floating Action Button (FAB) proéminent au bas de l'écran d'accueil mobile, déclenchant instantanément le parcours *Start Meeting Now*.
+   * *Réponse UX* : **Oui**, sous la forme d'un bouton d'action principal au bas de l'écran d'accueil mobile, déclenchant instantanément le parcours *Start Meeting Now*.
 2. **Nombre maximum d'actions rapides visibles en mode Assisted ?**
-   * *Réponse UX* : **5 actions maximum** (Orateur, Agenda, Décision, Action, Note). Au-delà, la charge cognitive dépasse la capacité d'attention partagée du secrétaire.
+   * *Réponse UX* : **Hypothèse initiale candidate de 5 actions maximum** (Ordre du Jour, Orateur, Décision, Action, Note). Le prototype testera l'usage effectif, le taux d'erreur et le temps de détournement du regard.
 3. **Agenda + Orateur + Marqueur peuvent-ils cohabiter ?**
-   * *Réponse UX* : **Oui, grâce à une barre d'état segmentée** où le point d'ordre du jour et l'orateur en cours sont affichés comme des puces d'état cliquables permanentes, les boutons d'action étant disposés juste en dessous.
+   * *Réponse UX* : **Oui, grâce à une barre d'état segmentée** où le point d'ordre du jour et l'orateur en cours sont affichés comme des puces d'état consultables en permanence, les déclencheurs d'action étant logés dans le tiroir.
 4. **Comment éviter que le Reconciliation Workspace devienne un cockpit à 4 panneaux ?**
-   * *Réponse UX* : **Par une structure maître-détail à 2 volets**. Le panneau gauche affiche les débats chronologiques ; le panneau droit est une file d'inspection carte par carte. Le lecteur audio est logé dans une barre transversale supérieure persistante.
+   * *Réponse UX* : **Par une structure maître-détail à 2 volets** (débats chronologiques à gauche, file de réconciliation séquentielle à droite). Le lecteur audio est hébergé dans un bandeau transversal supérieur persistant.
 5. **Comment montrer la provenance sans alourdir l'interface ?**
-   * *Réponse UX* : **Par des cartes de preuve compactes** affichant simplement l'intervalle de temps et un bouton de lecture 15s (`[🔊 00:14:22]`). L'analyse juridique détaillée n'apparaît que sur demande (Progressive Disclosure).
-6. **Comment rendre les états IA / Humain / Officiel immédiatement compréhensibles ?**
-   * *Réponse UX* : **Par un quadruple encodage** : Icône distincte (🤖 vs 👤 vs 🛡️) + Préfixe textuel explicite + Style de bordure (pointillée vs pleine) + Couleur de tonalité (violet tramé vs bleu vs vert).
+   * *Réponse UX* : **Par des cartes de preuve compactes** affichant l'horodatage et un bouton d'écoute rapide (`[🔊 00:14:22]`). Les détails d'analyse n'apparaissent qu'à la demande (Progressive Disclosure).
+6. **Comment rendre les états d'intégrité immédiatement compréhensibles ?**
+   * *Réponse UX* : **Par un quadruple encodage sémiotique** : `Icon/Shape + Text Label + Visual Treatment + Provenance`, adapté aux state machines distinctes de chaque entité métier (Inférences, Décisions, Documents).
 7. **Comment corriger rapidement 50+ changements de locuteurs ?**
-   * *Réponse UX* : **Par la réattribution globale assistée**. Lorsque le secrétaire réattribue un cluster `SPEAKER_UNKNOWN` ou `SPEAKER_02` à Mamadou, le système propose : *« Appliquer à l'ensemble des 14 interventions de cette voix dans la séance ? »*.
+   * *Réponse UX* : **Par la réattribution groupée sécurisée de cluster**. Le système propose une sélection prévisualisable des segments correspondants avec indice de confiance, possibilité d'exclusion manuelle, annulation (`Undo`) et trace d'audit.
 8. **Comment gérer une réunion de 3h sans timeline inexploitable ?**
-   * *Réponse UX* : **Par le découpage en blocs d'ordre du jour**. La timeline globale est fragmentée par point d'ordre du jour ; l'utilisateur navigue d'abord par chapitre de débat avant de descendre à la minute.
+   * *Réponse UX* : **Par le découpage en blocs d'ordre du jour**. La timeline est fragmentée par point d'ordre du jour ; l'utilisateur navigue d'abord par chapitre de débat.
 9. **Quelles actions doivent être Keyboard-First sur desktop ?**
-   * *Réponse UX* : `Espace` (Play/Pause audio), `J` / `L` (Recul / Avance rapide 10s), `Entrée` (Confirmer la carte active), `Suppr` (Rejeter la carte active), `Flèche Bas` (Passer à l'élément suivant).
+   * *Réponse UX* : `Espace` (Play/Pause audio), `J` / `L` (Recul / Avance 10s), `Entrée` (Confirmer la carte active), `Suppr` (Rejeter la carte active), `Flèche Bas` (Passer au point suivant).
 10. **Où utiliser le Progressive Disclosure ?**
-    * *Réponse UX* : Sur les métadonnées de Rule Pack (seules les anomalies et le statut global s'affichent par défaut ; le détail des articles de loi est dépliable) et sur la piste d'audit (masquée par défaut dans un onglet dédié).
+    * *Réponse UX* : Sur les métadonnées de Rule Pack (alertes et statut synthétique affichés d'abord, détail des règles à la demande) et sur la piste d'audit (réservée aux habilités `audit.read`).
 
 ---
 
-## 15. Plan de Validation par Prototype (UX Testing Gates)
+## 15. Plan de Validation par Prototype (UX Testing Hypotheses & Gates)
 
-Avant la validation définitive des maquettes détaillées, les hypothèses UX suivantes seront testées sur prototype interactif :
+Avant toute décision de développement définitif, les hypothèses ergonomiques suivantes seront éprouvées sur des prototypes interactifs afin d'établir les budgets UX réels :
 
-1. **Gate Mobile Capture** :
-   * *Hypothèse testée* : Un secrétaire novice démarre un enregistrement imprévu en moins de 3 secondes et comprend immédiatement que le mode offline protège ses données sans stress.
-2. **Gate Console Assisted** :
-   * *Hypothèse testée* : Le secrétaire peut pointer un changement d'orateur et marquer une décision en direct avec moins de 2 secondes d'inattention visuelle.
-3. **Gate Réconciliation Web** :
-   * *Hypothèse testée* : Le secrétaire traite une file de 20 suggestions IA en moins de 10 minutes grâce au lecteur audio synchronisé et aux raccourcis clavier, sans jamais valider une fausse décision par accident.
-4. **Gate Parafeur Président** :
-   * *Hypothèse testée* : Le Directeur Général identifie les 3 arbitrages majeurs et les alertes du Rule Pack en moins de 60 secondes avant d'apposer son approbation officielle.
+1. **Gate Mobile Capture (Start Meeting Now & Résilience)** :
+   * *Hypothèse de test* : Cible initiale d'accès et démarrage effectif de capture en < 3 secondes ; compréhension immédiate et sans équivoque de l'état de persistance locale observé, sans anxiété réseau.
+2. **Gate Console Assisted (Marquage en Séance)** :
+   * *Hypothèse de test* : Le secrétaire effectue un pointage d'orateur ou marque une décision candidate avec une distraction visuelle minimale (cible initiale d'attention < 2 secondes), sans perturber son écoute de la réunion.
+3. **Gate Réconciliation Web (Efficacité & Sécurité Cognitive)** :
+   * *Hypothèse de test* : Le traitement séquentiel au clavier assisté par les preuves audio permet un gain de temps significatif par rapport à une réécoute manuelle intégrale, avec zéro validation par inadvertance d'inférence erronée.
+4. **Gate Approbation Officielle (Revue Exécutive & Rule Pack)** :
+   * *Hypothèse de test* : Le Président appréhende l'ensemble des résolutions clés et des alertes de conformité du Rule Pack en moins de 60 secondes avant d'engager son approbation officielle pour publication.
+
