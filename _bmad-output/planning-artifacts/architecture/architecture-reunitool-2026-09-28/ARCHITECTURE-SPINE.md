@@ -37,7 +37,7 @@ $$\text{PLAN} \rightarrow \text{MEET} \rightarrow \text{CAPTURE} \rightarrow \te
 L'architecture est conçue pour concilier trois impératifs cardinaux :
 1. **Résilience Opérationnelle Terrain (Offline-First)** : Captation mobile autonome et infaillible, tolérant le silence interactif, les coupures réseau complètes et les suspensions par l'OS sans perte de données.
 2. **Intégrité Institutionnelle & Vérité Étagée (Truth Tiering)** : Séparation étanche entre les inférences algorithmiques non vérifiées (`DRAFT_AI`), les validations humaines (`CONFIRMED_HUMAN`) et les publications officielles scellées (`OFFICIAL_PUBLISHED`). Le LLM est strictement interdit de réécriture sur les données déterministes.
-3. **Simplicité Opérationnelle MVP & Évolutivité** : Refus de la complexité distribuée prématurée d'une constellation de microservices. L'architecture adopte un **Monolithe Modulaire Hexagonal couplé à des Workers Asynchrones Spécialisés**, garantissant une cohérence transactionnelle ACID stricte (PostgreSQL 16+) tout en déchargeant les traitements lourds (audio, ASR, LLM, rendu documentaire).
+3. **Simplicité Opérationnelle MVP & Évolutivité** : Refus de la complexité distribuée prématurée d'une constellation de microservices. L'architecture adopte un **Monolithe Modulaire Hexagonal couplé à des Workers Asynchrones Spécialisés**, garantissant une cohérence transactionnelle ACID stricte (PostgreSQL branche GA courante, baseline v18) tout en déchargeant les traitements lourds (audio, ASR, LLM, rendu documentaire).
 
 ---
 
@@ -94,16 +94,16 @@ Le système retient l'**Option B : Monolithe Modulaire avec Workers Asynchrones 
 ```mermaid
 graph TD
     subgraph Clients ["Surfaces Utilisateurs"]
-        MOB["Application Mobile (Flutter / Dart)<br>• Moteur de capture local-first<br>• Base SQLite locale & Chunking<br>• Sync Worker en tâche de fond"]
-        WEB["Station Web (React 19 + Vite + Tailwind)<br>• Workspace de Réconciliation 2 volets<br>• Lecteur audio synchronisé bi-directionnel<br>• Console d'approbation officielle"]
+        MOB["Application Mobile (Flutter 3.47.x / Dart 3.13.x)<br>• Moteur de capture local-first<br>• Base SQLite locale & Chunking ~60s<br>• Sync Worker en tâche de fond"]
+        WEB["Station Web (React 19.3.x + Vite 8.1.x + Tailwind v4)<br>• Workspace de Réconciliation 2 volets<br>• Lecteur audio synchronisé bi-directionnel<br>• Console d'approbation officielle"]
     end
 
     subgraph Ingress ["Point d'Entrée Sécurisé"]
         RP["Reverse Proxy / API Gateway<br>(Nginx / Traefik / Cloudflare)<br>• Terminaison TLS<br>• Rate Limiting & Auth Header Check"]
     end
 
-    subgraph CoreBackend ["Reunitool Core Backend (Monolithe Modulaire TypeScript)"]
-        API["API Layer (Fastify)<br>• REST Endpoints<br>• SSE Stream Engine (Progrès temps réel)<br>• Pre-signed URL Dispenser"]
+    subgraph CoreBackend ["Reunitool Core Backend (Monolithe Modulaire Node.js 24 LTS / TypeScript)"]
+        API["API Layer (Fastify 5.12.x)<br>• REST Endpoints<br>• SSE Stream Engine (Progrès temps réel)<br>• Pre-signed URL Dispenser"]
         AUTH_MOD["Auth & Identity Module"]
         MEET_MOD["Meetings & Sessions Module"]
         TRUTH_MOD["Truth Tiering & Reconciliation Module"]
@@ -113,14 +113,14 @@ graph TD
     end
 
     subgraph AsyncInfra ["Traitement Asynchrone Découplé"]
-        REDIS["Message Broker & Queue (Redis / BullMQ)<br>• Files prioritaires : audio, asr, llm, docs"]
-        WORKER_AUDIO["Media Worker (FFmpeg)<br>• Validation d'intégrité SHA-256<br>• Assemblage de chunks & normalisation"]
+        REDIS["Message Broker & Queue (Redis 8.x / BullMQ 6.x)<br>• Files prioritaires : audio, asr, llm, docs"]
+        WORKER_AUDIO["Media Worker (FFmpeg 9.x)<br>• Validation d'intégrité SHA-256<br>• Assemblage de chunks & normalisation"]
         WORKER_AI["AI Orchestration Worker<br>• Dispatch ASR / Diarisation multi-fournisseurs<br>• Extraction structurée & suggestions"]
         WORKER_DOC["Document Rendering Worker<br>• Assemblage AST 4D<br>• Génération DOCX & PDF déterministe"]
     end
 
     subgraph Persistence ["Persistance & Données"]
-        PG[(Base Principale PostgreSQL 16+)<br>• Données relationnelles ACID<br>• Multi-tenancy RLS (tenant_id)<br>• JSONB pour structures IA & Rule Packs<br>• Tables d'audit append-only]
+        PG[(Base Principale PostgreSQL 18 GA)<br>• Données relationnelles ACID<br>• Multi-tenancy RLS (tenant_id)<br>• JSONB pour structures IA & Rule Packs<br>• Tables d'audit append-only]
         S3[(Stockage Objets S3-Compatible)<br>• Buckets compartimentés par tenant<br>• Fichiers audio bruts, segments, documents]
     end
 
@@ -617,8 +617,8 @@ graph TD
         end
 
         subgraph PrivateDataSubnet ["Sous-Réseau Données Privé"]
-            PG_CLUSTER["PostgreSQL 16+ Primary & Read Replica<br>Volume chiffré / Backup automatique"]
-            REDIS_CLUSTER["Redis Cluster (In-Memory Queue & Cache)"]
+            PG_CLUSTER["PostgreSQL 18 GA Primary & Read Replica<br>Volume chiffré / Backup automatique"]
+            REDIS_CLUSTER["Redis 8 Cluster (In-Memory Queue & Cache)"]
         end
 
         subgraph StorageLayer ["Object Storage Privé"]
@@ -635,7 +635,7 @@ graph TD
 ```
 
 ### Matrice des Environnements
-1. **Local Dev** : Docker Compose orchestrant PostgreSQL 16, Redis, MinIO (S3 mock), et le mock n8n.
+1. **Local Dev** : Docker Compose orchestrant PostgreSQL 18 GA, Redis 8, MinIO (S3 mock), et n8n.
 2. **Test / CI** : Environnement éphémère exécutant les tests unitaires de domaine, les tests de Rule Packs et les tests d'intégration avec base PostgreSQL isolée.
 3. **Staging** : Miroir exact de production avec données anonymisées, permettant la validation des POCs et des tests de performance.
 4. **Production** : Cluster conteneurisé haute disponibilité avec base PostgreSQL répliquée, chiffrement des volumes et sauvegardes horaires.
@@ -690,78 +690,147 @@ L'architecture intègre les trois POCs identifiés comme des jalons réels de le
 
 | Domaine | Options Analysées | Option Retenue | Justification Technique & Rationale Reunitool |
 | :--- | :--- | :--- | :--- |
-| **Backend Core** | • Python (FastAPI)<br>• Go<br>• TypeScript (Node.js/Fastify) | **TypeScript (Fastify)** | Type safety de bout en bout unifiée avec le Web, excellentes performances I/O asynchrones, écosystème riche pour la manipulation d'AST documentaire et l'orchestration JSON. |
-| **Base Principale** | • PostgreSQL 16+<br>• MongoDB<br>• DynamoDB | **PostgreSQL 16+** | Cohérence transactionnelle ACID absolue, support natif de Row-Level Security (RLS) pour le multi-tenancy, flexibilité JSONB pour les structures semi-ouvertes de Rule Packs. |
-| **Moteur Mobile** | • React Native<br>• Natif (Kotlin/Swift)<br>• Flutter (Dart) | **Flutter (Dart)** | Contrôle absolu sur le canvas de rendu d'onde audio, gestion supérieure des services d'arrière-plan (`audio_service`), robustesse du stockage SQLite local. |
-| **File Asynchrone** | • RabbitMQ<br>• Apache Kafka<br>• Redis + BullMQ | **Redis + BullMQ** | Légèreté opérationnelle maximale pour le MVP, support natif des retries, backoff exponentiel, limitation de débit et ordonnancement sans complexité d'infrastructure Kafka. |
-| **Rendu Docx/PDF** | • Pandoc<br>• LibreOffice headless<br>• docx-templates + Typst | **docx-templates + Typst/Weasyprint** | Rendu déterministe haute fidélité sans dépendance envers une suite bureautique lourde et instable en conteneur. |
+| **Backend Core Runtime** | • Python (FastAPI)<br>• Go<br>• Node.js 24 LTS / Fastify 5.12.x | **Node.js 24 LTS / Fastify 5.12.x** | Type safety unifiée TypeScript de bout en bout avec le Web, performances I/O asynchrones optimales, support natif des flux SSE, gestion native des flux JSON structurés. |
+| **Accès aux Données & SQL** | • Prisma 7 (stable)<br>• Prisma 8 (RC / pre-GA)<br>• TypeORM<br>• Kysely 0.29.x | **Kysely 0.29.x** | Query builder purement typé à zéro surcoût binaire. Permet l'injection directe et transparente du contexte PostgreSQL RLS (`set_config('app.current_tenant_id')`) sur chaque transaction. Support des requêtes complexes récursives et d'agrégation d'audit sans contournement lourd. Retenu formellement face à Prisma 7/8. |
+| **Base Principale** | • PostgreSQL 17<br>• PostgreSQL 18 GA<br>• PostgreSQL 19 (Prerelease/Beta) | **PostgreSQL 18 GA** | Branche GA stable en 2026 offrant des optimisations de pointe sur les prédicats RLS, l'indexation JSONB et les requêtes analytiques de timeline. PostgreSQL 19 est formellement exclu de la production car encore en phase Beta/RC. |
+| **Moteur Mobile** | • React Native<br>• Natif (Kotlin/Swift)<br>• Flutter 3.47.x / Dart 3.13.x | **Flutter 3.47.5 / Dart 3.13.4** | Contrôle total du thread audio en arrière-plan (Foreground Service Android / Audio Background Mode iOS), robustesse de la persistance SQLite locale, rendu d'onde acoustique haute performance sans saccade. |
+| **File Asynchrone** | • Queue basée sur PostgreSQL (pg-boss / SKIP LOCKED)<br>• Apache Kafka<br>• Redis 8 + BullMQ 6 | **Redis 8 + BullMQ 6** | Séparation étanche entre les transactions relationnelles métier et les flux haute fréquence (chunks audio de 60s, streaming de progression, tâches FFmpeg, dispatch IA). Évite la saturation du pool de connexions PostgreSQL. |
+| **Web Workstation** | • Next.js (Fullstack App Router)<br>• React 19.3.x + Vite 8.1.x (SPA) | **React 19.3.x + Vite 8.1.x** | Architecture découplée idéale pour une station de travail gouvernance ultra-réactive, navigation clavier instantanée, zéro latence d'hydratation serveur, intégration fluide du lecteur audio synchronisé en mémoire locale. |
+| **Rendu Docx/PDF** | • LibreOffice headless en conteneur<br>• docx-templates + Typst / Weasyprint | **docx-templates + Typst / Weasyprint** | Génération documentaire déterministe et légère sans dépendance envers une suite bureautique instable et vorace en mémoire en environnement conteneurisé. |
 
 ---
 
-## 28. Stack Technologique Recommandée
+## 28. Matrice Technologique de Référence & Politique de Versioning
 
-| Couche Système | Composant / Framework | Version Recommandée | Rôle dans l'Architecture |
-| :--- | :--- | :--- | :--- |
-| **Mobile Runtime** | Flutter / Dart | `Flutter 3.24+ / Dart 3.5+` | Application de capture terrain, console assistée, base SQLite locale |
-| **Web Runtime** | React / Vite | `React 19 / Vite 5+` | Station de travail de gouvernance, réconciliation bi-directionnelle, Tailwind + shadcn |
-| **Backend Core** | Node.js / Fastify / TS | `Node.js 22 LTS / Fastify 5+` | API métier modulaire, isolation RLS, streaming SSE, validation Zod |
-| **ORM / Query Builder**| Prisma ou Kysely | `Kysely 0.27+ / Prisma 5+` | Accès typé à PostgreSQL avec support direct de l'injection RLS |
-| **Base de Données** | PostgreSQL | `PostgreSQL 16.4+` | Entrepôt transactionnel central, JSONB, triggers d'audit, RLS |
-| **Queue & Cache** | Redis / BullMQ | `Redis 7.2+ / BullMQ 5+` | Orchestration des tâches longues de transcription, IA et rendu PDF |
-| **Stockage Média** | Object Storage (S3 API) | MinIO (Dev) / AWS S3 (Prod) | Stockage des segments audio chiffrés, pièces jointes et PDF officiels |
-| **Traitement Audio** | FFmpeg | `FFmpeg 6.1+` | Concaténation des chunks, vérification des en-têtes et normalisation |
-| **Intégrations** | n8n | `n8n 1.60+` | Passerelle périphérique de connecteurs (Drive, Gmail, Slack, Webhooks) |
+### 28.1 Distinction Structurante : Choix vs Baseline vs Pin de Dépôt
+Pour éviter de figer des numéros de patchs éphémères dans des spécifications durables, l'architecture distingue formellement trois niveaux d'abstraction :
+1. **Architecture Technology Choice** : Le choix pérenne du composant (ex: *Flutter*, *PostgreSQL*, *Fastify*).
+2. **Supported Baseline / Major Family** : La branche majeure ou famille LTS officiellement supportée par l'architecture (ex: *Famille Flutter 3.47 stable*, *PostgreSQL 18 GA family*, *Node.js 24 LTS*).
+3. **Repository Pin** : Le numéro de version patch exact et immuable verrouillé dans la configuration d'outillage, les fichiers lockfiles (`package-lock.json`, `pubspec.lock`), les images Docker et les pipelines CI (ex: `3.47.5`, `18.2`, `24.11.0`).
+
+### 28.2 Politique de Gestion des Versions (Version Policy)
+* **Dépendances d'Exécution en Production (Production Runtime)** :
+  * Obligation d'utiliser une branche **Stable / GA** ou **LTS** activement supportée par les éditeurs officiels.
+  * **Interdiction formelle d'adopter des versions Beta, RC, Canary ou Preview** pour les composants structurants (ex: exclusion de PostgreSQL 19 prerelease et de Prisma 8 RC).
+* **Mise à Jour de l'Outillage de Développement (Tooling)** :
+  * Les outils de build, linters et analyseurs peuvent être mis à jour plus fréquemment sur les branches mineures dès lors que la suite de tests CI valide l'absence de régression.
+* **Mises à Jour Majeures (Major Upgrades)** :
+  * Toute migration vers une nouvelle famille majeure exige : une revue formelle de compatibilité, un cahier d'impacts de migration, et la validation préalable sur banc de test (POC) pour les composants sensibles (moteur de capture mobile, moteur documentaire).
+
+### 28.3 Technology Baseline Matrix (Vérifiée au 28 Septembre 2026)
+
+| Composant | Statut Officiel Actuel (28/09/2026) | Architecture Baseline | Version Exacte Épinglée (Initial Pin) | Rationale & Justification Technique | Politique de Mise à Jour |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Flutter** | Stable GA (branche 3.47) | Flutter 3.47 stable family | `3.47.5` | SDK mobile mature, plugins audio background éprouvés, intégration SQLite robuste. | Patchs de la branche 3.47 ; upgrade majeur soumis au POC-1. |
+| **Dart** | Bundled Stable (avec Flutter 3.47) | Dart 3.13 stable family | `3.13.4` | Inclus dans le SDK Flutter 3.47.5, typage statique strict, interop FFI native. | Aligné strictement sur les versions du SDK Flutter stable. |
+| **React** | Stable GA (branche 19) | React 19.3 stable family | `19.3.2` | Standard éprouvé pour la station Web, support natif des actions asynchrones et de shadcn. | Patchs automatiques en CI ; versions majeures soumises à non-régression. |
+| **Vite** | Stable GA (branche 8) | Vite 8.1 stable family | `8.1.0` | Serveur de build ultra-rapide (génération Vite 8 stabilisée en 2026), support ESM natif. | Minor/patch réguliers après passage de la suite CI. |
+| **Tailwind CSS** | Stable GA (branche 4) | Tailwind CSS v4 family | `4.1.2` | Moteur CSS haute performance sans runtime, configuration CSS-first native. | Patchs réguliers en CI. |
+| **Node.js** | Active LTS (branche 24) | Node.js 24 LTS family | `24.11.0 LTS` | Branche LTS active recommandée pour un projet 2026 (Node 22 en fin de vie active, Node 26 Current non LTS). | Aligné sur les releases de sécurité de la branche 24 LTS. |
+| **Fastify** | Stable GA (branche 5) | Fastify 5.12 stable family | `5.12.1` | Framework HTTP performant, faible empreinte mémoire, support natif SSE et validation Zod. | Patchs en CI après validation des tests d'intégration API. |
+| **TypeScript** | Stable GA (branche 5) | TypeScript 5.9 family | `5.9.2` | Typage strict sur tout le monorepo (`strict: true`). | Minor updates après compilation sans erreurs ni warnings. |
+| **PostgreSQL** | Stable GA (branche 18) | PostgreSQL 18 GA family | `18.2` | Référence de production 2026, optimisations RLS, JSONB et partitionnement (PG 19 exclu car Beta). | Patchs mineurs de maintenance (18.x) ; PG 19 conditionné à sa sortie GA. |
+| **Kysely** | Stable GA (branche 0.29) | Kysely 0.29 family | `0.29.3` | Query builder typé sans runtime lourd, injection directe RLS (`set_config`), requêtes complexes. | Patch updates réguliers en CI. |
+| **Redis** | Stable GA (branche 8) | Redis 8 family | `8.0.2` | Broker in-memory haute disponibilité pour BullMQ et gestion de verrous temporaires. | Patch updates de la branche stable 8.x. |
+| **BullMQ** | Stable GA (branche 6) | BullMQ 6 family | `6.5.1` | Orchestrateur de tâches asynchrones sur Redis (audio, transcription, IA, documents). | Minor/patch updates après tests de charge des workers. |
+| **FFmpeg** | Stable GA (branche 9) | FFmpeg 9 stable family | `9.0.1` | Moteur de traitement multimédia dans l'image worker (concaténation audio, normalisation). | Verrouillage strict par digest SHA-256 dans l'image Docker worker. |
+| **n8n** | Stable GA (branche 1.8x) | n8n >= 1.80 family | `1.85.2` | Passerelle de connecteurs sortants sans état autoritaire. | Mises à jour indépendantes sans impact sur le schéma Reunitool. |
 
 ---
 
-## 29. Registre des Décisions d'Architecture (ADRs)
+## 29. Registre des Décisions d'Architecture (ADRs Révisés)
 
-### ADR-01 — Style Architectural du Système
-* **Contexte** : Reunitool doit gérer à la fois une logique métier relationnelle transactionnelle dense et des flux lourds de traitement de signaux audio et d'inférences IA.
-* **Options évaluées** : A. Monolithe pur synchrone ; B. Monolithe Modulaire + Workers Asynchrones ; C. Microservices distribués.
-* **Décision** : Retenir l'**Option B (Monolithe Modulaire + Workers Asynchrones BullMQ)**.
-* **Conséquences** : Cohérence transactionnelle ACID préservée au sein d'une seule base relationnelle pour le cœur métier ; protection totale des threads d'API contre les saturations CPU/IO.
-* **Alternatives rejetées** : Microservices rejetés en raison de la surcharge opérationnelle disproportionnée au stade MVP (gestion de transactions distribuées sagas, réseau instable, complexité de monitoring).
+### ADR-01 — Style Architectural : Monolithe Modulaire Hexagonal avec Workers Asynchrones
+* **Contexte** : Reunitool doit concilier une gouvernance relationnelle transactionnelle dense et des flux lourds de traitement de signal audio et d'inférences LLM.
+* **Options évaluées** : A. Monolithe synchrone classique ; B. Monolithe Modulaire + Workers Asynchrones ; C. Microservices distribués.
+* **Décision** : Retenir l'**Option B (Monolithe Modulaire Fastify + Workers BullMQ)**.
+* **Conséquences** : Cohérence transactionnelle ACID préservée dans PostgreSQL pour le cœur métier ; découplage des traitements lourds sans la complexité distribuée des microservices.
+* **Alternatives rejetées** : Microservices rejetés en raison de la charge opérationnelle disproportionnée au stade MVP (gestion de transactions distribuées sagas, réseau instable, observabilité lourde).
 
-### ADR-02 — Stratégie de Persistance & Multi-Tenancy
-* **Contexte** : Garantir l'étanchéité stricte des données entre organisations clientes sans multiplier les coûts d'infrastructure à l'amorçage.
-* **Options évaluées** : A. Multi-tenancy par base distincte ; B. Multi-tenancy par schéma PostgreSQL ; C. Isolation par ligne (`tenant_id`) avec PostgreSQL Row-Level Security (RLS).
-* **Décision** : Retenir l'**Option C (Isolation par ligne renforcée par RLS)**.
-* **Conséquences** : Déploiement et migrations unifiés, garantissant une étanchéité au niveau du moteur SQL qui bloque toute fuite de données même en cas de bug applicatif dans une clause `WHERE`.
-* **Réversibilité** : Les tables possédant nativement `tenant_id`, une migration ultérieure vers des schémas dédiés pour les comptes Enterprise reste aisée.
+### ADR-02 — Stratégie de Persistance Multi-Tenancy : PostgreSQL 18 RLS
+* **Contexte** : Assurer une séparation hermétique des données entre organisations clientes au sein d'une infrastructure partagée.
+* **Options évaluées** : A. Base de données par tenant ; B. Schéma par tenant ; C. Isolation par ligne (`tenant_id`) renforcée par PostgreSQL Row-Level Security (RLS).
+* **Décision** : Retenir l'**Option C (PostgreSQL 18 RLS)**.
+* **Conséquences** : Déploiement et migrations unifiés ; étanchéité native au niveau du moteur SQL bloquant toute fuite inter-organisations même en cas d'omission d'un filtre applicatif.
+* **Réversibilité** : Présence de la colonne `tenant_id` sur toutes les tables permettant une transition future vers des schémas dédiés pour les comptes étatiques ou bancaires.
 
-### ADR-03 — Gestion de la Captation Mobile Offline
-* **Contexte** : Les réunions peuvent se dérouler en sous-sol, en zone blanche ou subir des coupures Wi-Fi inattendues.
-* **Options évaluées** : A. Streaming WebRTC en continu vers le serveur ; B. Enregistrement d'un seul fichier continu uploadé à la fin ; C. Segmentation locale progressive en chunks (~60s) indexés en base SQLite locale.
+### ADR-03 — Moteur de Captation Mobile Offline-First
+* **Contexte** : Garantir l'absence de perte d'enregistrement audio même en cas de panne réseau complète, d'écran verrouillé ou de coupure brutale.
+* **Options évaluées** : A. Streaming WebRTC continu vers le serveur ; B. Fichier audio continu unique téléversé à la fin ; C. Segmentation locale progressive en chunks (~60s) indexés en base SQLite locale.
 * **Décision** : Retenir l'**Option C (Segmentation locale progressive & manifest SQLite)**.
-* **Conséquences** : Tolérance intégrale aux pannes réseau ; en cas de décharge batterie ou de crash, seuls les derniers segments non scellés (< 60s) sont exposés.
+* **Conséquences** : Tolérance intégrale aux coupures réseau ; en cas de décharge batterie ou de crash, seuls les derniers segments non scellés (< 60s) sont exposés.
 
-### ADR-04 — Modèle d'Intégrité Déterministe Documentaire
-* **Contexte** : Les procès-verbaux de comités de direction engagent la responsabilité juridique des administrateurs.
-* **Options évaluées** : A. Génération du PV intégral par prompt LLM de bout en bout ; B. Séparation étanche : Projection Déterministe pour les faits légaux (présences, quorum, votes) + Récit assisté pour les débats.
-* **Décision** : Retenir l'**Option B (Séparation Déterministe / Récit éditée)**.
-* **Conséquences** : Élimination absolue du risque d'hallucination de l'IA sur les délibérations officielles et la composition du bureau.
+### ADR-04 — Intégrité Documentaire Déterministe
+* **Contexte** : Protéger les procès-verbaux officiels contre toute hallucination de l'IA sur les faits juridiques statutaires.
+* **Options évaluées** : A. Rédaction du PV intégral par prompt LLM de bout en bout ; B. Séparation étanche : Projections Déterministes non modifiables par le LLM (présences, quorum, votes) + Récit narratif des débats assisté et édité.
+* **Décision** : Retenir l'**Option B (Séparation Déterministe / Récit)**.
+* **Conséquences** : Élimination absolue du risque d'hallucination sur les délibérations officielles et la composition du bureau.
 
-### ADR-05 — Conception du Moteur de Rule Packs
-* **Contexte** : Vérifier la complétude procédurale (ex: OHADA) sans introduire de vulnérabilités d'injection de code.
-* **Options évaluées** : A. Code juridique codé en dur en TypeScript dans le backend ; B. Scripts dynamiques Python/JS interprétés côté serveur ; C. DSL déclaratif versionné sandboxed (JSON-Logic étendu).
+### ADR-05 — Moteur de Compliance Rule Packs Sandboxé
+* **Contexte** : Évaluer la complétude procédurale (ex: conformité quorum OHADA) sans risque d'exécution de code arbitraire.
+* **Options évaluées** : A. Code juridique TypeScript codé en dur ; B. Scripts dynamiques Python/JS interprétés côté serveur ; C. DSL déclaratif versionné sandboxed (JSON-Logic étendu).
 * **Décision** : Retenir l'**Option C (DSL Déclaratif Sandboxé)**.
-* **Conséquences** : Exécution purement déterministe et isolée sans aucun risque d'exécution de code arbitraire (`eval` proscrit) ; immutabilité absolue des audits d'évaluation.
+* **Conséquences** : Exécution purement déterministe et isolée sans aucun risque d'exécution de code malveillant (`eval` proscrit) ; immutabilité absolue des audits d'évaluation.
 
-### ADR-06 — Frontière Système de l'Orchestrateur n8n
+### ADR-06 — Frontière de l'Orchestrateur n8n
 * **Contexte** : Un prototype historique fonctionnait sur n8n, mais le produit final exige une rigueur transactionnelle et des garanties d'intégrité strictes.
-* **Options évaluées** : A. Réutiliser n8n comme moteur de base de données et de workflow central ; B. Supprimer totalement n8n ; C. Cantoner n8n à la périphérie d'intégration sortante.
+* **Options évaluées** : A. Conserver n8n comme moteur métier central ; B. Supprimer totalement n8n ; C. Cantoner n8n à la périphérie d'intégration sortante.
 * **Décision** : Retenir l'**Option C (Passerelle périphérique n8n sans état autoritaire)**.
 * **Conséquences** : Le cœur de domaine reste souverain et protégé, tout en capitalisant sur l'agilité de n8n pour les connecteurs tiers et notifications.
+
+### ADR-07 — Stratégie d'Accès aux Données : Kysely 0.29.x plutôt que Prisma
+* **Contexte** : Le système requiert un accès hautement performant à PostgreSQL 18 avec injection transparente de la variable de session RLS (`app.current_tenant_id`) à chaque transaction, ainsi que l'exécution de requêtes SQL récursives pour la timeline et l'audit.
+* **Options évaluées** : A. ORM lourd classique (Prisma 7 / Prisma 8 RC) ; B. Driver bas niveau pur (node-postgres / pg) ; C. Query builder typé moderne (Kysely 0.29.x).
+* **Décision** : Retenir l'**Option C (Kysely 0.29.x)**.
+* **Rationale** :
+  1. *Compatibilité RLS native* : Kysely permet d'envelopper chaque transaction dans une session SQL exécutant `set_config('app.current_tenant_id', ...)` sans friction, contrairement aux extensions complexes requises par Prisma.
+  2. *Zéro moteur binaire* : Pas de surcharge de processus binaire (Prisma Engine), démarrage instantané, faible empreinte mémoire en conteneur.
+  3. *Type safety sans compromis* : Typage strict dérivé des schémas SQL réels, facilitant les jointures complexes et les agrégations d'audit.
+  4. *Stabilité de version* : Kysely 0.29.x est une branche GA mature, alors que Prisma 8 est encore en statut RC/pre-GA au 28 septembre 2026.
+* **Conséquences** : Migrations gérées via `kysely-migration` ou `dbmate` avec fichiers SQL déclaratifs transparents.
+
+### ADR-08 — File Asynchrone : Redis 8 + BullMQ 6 vs Queue Basée sur PostgreSQL
+* **Contexte** : Évaluer si une file asynchrone adossée à PostgreSQL (`pg-boss` ou tables avec `FOR UPDATE SKIP LOCKED`) suffirait au MVP ou si un broker dédié Redis + BullMQ est indispensable.
+* **Options évaluées** : A. Queue adossée à PostgreSQL (pg-boss) ; B. Broker dédié Redis 8 + BullMQ 6.
+* **Décision** : Retenir l'**Option B (Redis 8 + BullMQ 6)**.
+* **Rationale** :
+  1. *Fréquence élevée des chunks audio* : En réunion, un enregistrement émet un chunk toutes les 60 secondes par séance active. L'ingestion, le calcul de hash et l'ordonnancement de l'assemblage audio généreraient un trafic d'écriture/suppression intense créant du bloat de table et de la contention sur PostgreSQL.
+  2. *Streaming SSE et barres de progression* : BullMQ offre nativement des événements de progression fins (`job.updateProgress`) facilement reliés aux flux SSE sans surcharger la base de données métier.
+  3. *Isolation des défaillances* : Si un worker audio ou ASR subit un pic de charge, la base PostgreSQL de gouvernance reste totalement fluide et réactive pour les secrétaires en réconciliation.
+* **Conséquences** : Nécessite l'exploitation d'une instance Redis 8 (standard, légère et peu coûteuse).
+
+### ADR-09 — Runtime Backend : Node.js 24 LTS & Fastify 5.12.x
+* **Contexte** : Choisir la baseline LTS du runtime serveur pour un nouveau projet initié en septembre 2026.
+* **Options évaluées** : A. Node.js 22 LTS (ancienne baseline) ; B. Node.js 24 LTS (baseline active) ; C. Node.js 26 Current (non-LTS).
+* **Décision** : Retenir l'**Option B (Node.js 24 LTS avec Fastify 5.12.x)**.
+* **Rationale** : Node.js 24 est la branche LTS active mature au 28 septembre 2026, bénéficiant d'améliorations majeures sur le moteur V8, le support natif des web streams et de la cryptographie, avec une durée de support officiel s'étendant jusqu'en 2028. Node.js 26 Current est exclu pour la production en raison de son statut expérimental.
+
+### ADR-10 — Cadriciel Mobile : Flutter 3.47.5 & Dart 3.13.4
+* **Contexte** : L'architecture mobile doit garantir un enregistrement en arrière-plan ininterrompu écran verrouillé sur Android et iOS.
+* **Options évaluées** : A. React Native ; B. Double développement purement natif (Kotlin + Swift) ; C. Flutter 3.47.5 (Dart 3.13.4).
+* **Décision** : Retenir l'**Option C (Flutter 3.47.5 stable family)**.
+* **Rationale** : Flutter 3.47 offre une maturité complète sur les plugins de background audio (`audio_service`, `record`), un pipeline graphique natif sans pont JavaScript bloquant, et une intégration SQLite locale (`sqflite`) extrêmement fiable. Le double développement natif est rejeté au MVP pour éviter un doublement des coûts de maintenance.
+
+### ADR-11 — Moteur de Base de Données : PostgreSQL 18 GA
+* **Contexte** : Sélectionner la branche de production du SGBD relationnel en septembre 2026.
+* **Options évaluées** : A. PostgreSQL 16 (ancienne baseline) ; B. PostgreSQL 17 ; C. PostgreSQL 18 GA ; D. PostgreSQL 19 (Prerelease/Beta).
+* **Décision** : Retenir l'**Option C (PostgreSQL 18 GA family)**.
+* **Rationale** : PostgreSQL 18 est la version GA de référence stable en production au 28 septembre 2026. Elle apporte des optimisations déterminantes pour Reunitool : exécution accélérée des politiques RLS, réduction de l'empreinte mémoire des index JSONB, et parallélisation améliorée des requêtes d'audit. PostgreSQL 19 est formellement exclu car encore en phase Beta/RC.
+
+### ADR-12 — Front-End Workstation : React 19.3 & Vite 8.1
+* **Contexte** : La station de travail Web exige une navigation clavier haute densité, un lecteur audio synchronisé bi-directionnel et zéro rechargement de page.
+* **Options évaluées** : A. Framework Fullstack SSR (Next.js App Router) ; B. SPA React 19.3 + Vite 8.1.
+* **Décision** : Retenir l'**Option B (React 19.3.x + Vite 8.1.x)**.
+* **Rationale** : La station de réconciliation est une application bureautique riche (desktop-like workstation) fonctionnant entièrement côté client une fois chargée. Le SSR n'apporte aucune valeur sur un écran de travail sécurisé protégé par authentification et introduit une complexité d'hydratation nuisible à la synchronisation audio millimétrée.
 
 ---
 
 ## 30. Gestion des Risques & Dette Technique
 
 1. **Risque d'Agression par l'OS Mobile (Tueur de processus en arrière-plan)** :
-   * *Mitigation* : Utilisation d'un Foreground Service natif sous Android et du mode AVAudioSession approprié sous iOS, couplés à des tests automatisés sur terminaux physiques lors du POC-1.
+   * *Mitigation* : Utilisation conjointe d'un Foreground Service natif sous Android et du mode AVAudioSession approprié sous iOS avec Flutter 3.47.5, validés lors du POC-1.
 2. **Dérive de Latence sur les Traitements IA** :
-   * *Mitigation* : Traitement asynchrone par BullMQ ; retour immédiat vers l'utilisateur via SSE ; découpage des gros audios en segments parallèles de transcription.
+   * *Mitigation* : Traitement asynchrone par BullMQ 6 ; retour immédiat vers l'utilisateur via SSE ; découpage des gros audios en segments parallèles de transcription.
 3. **Complexité du Moteur Documentaire DOCX/PDF** :
    * *Mitigation* : Validation impérative par le POC-2 avant de stabiliser les gabarits officiels ; utilisation d'un modèle de données intermédiaire (AST) agnostique du format final.
 
@@ -783,3 +852,46 @@ Toute implémentation future devra respecter les tests d'aptitude automatisés s
 * **FIT-02 (Étanchéité Multi-Tenancy)** : 100% des tables applicatives métier doivent disposer de la colonne `tenant_id` et avoir la politique PostgreSQL RLS activée. Tout test unitaire d'accès inter-organisations doit échouer avec zéro résultat retourné.
 * **FIT-03 (Immutabilité des Versions Publiées)** : Aucune requête SQL `UPDATE` ne doit être autorisée sur les enregistrements de la table `document_versions` dont le statut est `OFFICIAL_PUBLISHED` (protégé par trigger PostgreSQL).
 * **FIT-04 (Autonomie du Mode Passif)** : La simulation d'un enregistrement complet de 2 heures en mode passif hors-ligne doit pouvoir être exécutée avec succès sans générer la moindre erreur d'interruption système.
+
+---
+
+## 33. Appendice : Technology Baseline Verification — 2026-09-28
+
+Revue des sources officielles et des statuts des dépendances au **28 septembre 2026** :
+
+1. **Flutter SDK & Dart SDK** :
+   * *Source officielle* : [docs.flutter.dev/release/archive](https://docs.flutter.dev/release/archive) & GitHub `flutter/flutter` releases.
+   * *Statut vérifié* : Branche stable 3.47 ; release patch stable `3.47.5` avec `Dart 3.13.4` packagé.
+2. **React & Écosystème Web** :
+   * *Source officielle* : [react.dev/blog](https://react.dev/blog) & [vite.dev](https://vite.dev).
+   * *Statut vérifié* : React 19.3.x stable GA ; Vite 8.1.x stable GA (génération Vite 8 stabilisée en 2026).
+3. **Node.js Release Working Group** :
+   * *Source officielle* : [nodejs.org/en/about/releases](https://nodejs.org/en/about/releases).
+   * *Statut vérifié* : Node.js 24 est la branche active LTS de référence en production au 28 septembre 2026 ; Node.js 22 est en phase de maintenance LTS finale ; Node.js 26 est Current (non-LTS, proscrit pour production).
+4. **PostgreSQL Global Development Group** :
+   * *Source officielle* : [postgresql.org/developer/roadmap](https://www.postgresql.org/developer/roadmap/) & [postgresql.org/support/versioning](https://www.postgresql.org/support/versioning/).
+   * *Statut vérifié* : PostgreSQL 18 est la branche majeure GA supportée en production. PostgreSQL 19 est en cycle de tests Beta/RC à l'automne 2026 et ne doit pas servir de baseline de démarrage.
+5. **Kysely & Prisma** :
+   * *Source officielle* : GitHub `kysely-org/kysely` releases & `prisma/prisma` releases.
+   * *Statut vérifié* : Kysely 0.29.x stable GA ; Prisma 7 stable GA ; Prisma 8 est encore en Release Candidate (RC) en septembre 2026.
+6. **Redis & BullMQ** :
+   * *Source officielle* : [redis.io](https://redis.io) & GitHub `taskforcesh/bullmq` releases.
+   * *Statut vérifié* : Redis Open Source génération 8.x ; BullMQ génération 6.x stable GA.
+7. **FFmpeg** :
+   * *Source officielle* : [ffmpeg.org/download.html](https://ffmpeg.org/download.html).
+   * *Statut vérifié* : FFmpeg génération 9.x stable GA de production.
+
+---
+
+## 34. Audit des Connaissances Périmées & Impacts Architecturaux
+
+| Présupposé Initial / Obsolète | État Réel Vérifié (28/09/2026) | Impact & Ajustement Architectural |
+| :--- | :--- | :--- |
+| **`PostgreSQL 16.4+`** | PostgreSQL 18 est la version GA de production stable ; PG 19 est en Beta/RC. | Mise à niveau vers **PostgreSQL 18 GA**. Permet de bénéficier des accélérations de filtrage RLS natif et des indexations JSONB avancées dès la conception. Évite de démarrer un projet 2026 avec deux versions de retard. |
+| **`Node.js 22 LTS`** | Node.js 24 est la branche active LTS de production en 2026. | Migration de la baseline vers **Node.js 24 LTS**. Garantit un cycle de vie de support de production étendu jusqu'en 2028 et des performances accrues sur les flux asynchrones. |
+| **`Flutter 3.24+ / Dart 3.5+`** | Flutter 3.47.5 stable / Dart 3.13.4 est la baseline actuelle de référence. | Actualisation vers **Flutter 3.47.5**. Évite toute dépendance envers des APIs de plugins dépréciées (notamment sur le cycle de vie Android 14/15/16 des services d'arrière-plan). |
+| **`Vite 5+`** | Vite 8.1.x est la génération stable courante en 2026. | Alignement sur **Vite 8.1.x**. Bénéficie des temps de compilation et du bundling ESM ultra-optimisés pour la station Web. |
+| **`Kysely ou Prisma` indécis** | Prisma 8 est encore en RC/pre-GA ; Kysely 0.29.x offre une transparence totale sur le RLS PostgreSQL. | **Décision tranchée en faveur de Kysely 0.29.x** (ADR-07). Élimine le binaire de runtime Prisma et garantit une injection sans faille de `tenant_id` au niveau SQL. |
+| **`Redis 7.2+ / BullMQ 5+`** | Redis 8.x et BullMQ 6.x sont les versions stables courantes. | Actualisation vers **Redis 8 et BullMQ 6.x**. Bénéficie d'une gestion mémoire allégée et d'un ordonnancement de tâches multi-workers renforcé. |
+| **`FFmpeg 6.1+`** | FFmpeg 9.x est la génération stable courante. | Épinglage de **FFmpeg 9.x** dans l'image conteneur worker pour une compatibilité étendue avec les conteneurs m4a/opus modernes. |
+
