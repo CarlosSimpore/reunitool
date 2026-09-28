@@ -1,304 +1,247 @@
-# Deep Recon: Rapport de Faisabilité et de Validation Concurrentielle Reunitool
+# Deep Recon: Rapport de Faisabilité et d'Analyse Concurrentielle Reunitool
 
 **Date de référence** : Septembre 2026  
 **Auteur** : Mary (Business Analyst) — Unité Deep Recon BMAD  
-**Statut** : Rapport Décisionnel Pré-PRD  
+**Statut** : Rapport Révisé Post-Arbitrages Product Owner  
 **Workspace** : `_bmad-output/planning-artifacts/research/recon-reunitool-feasibility-2026-09-28`
 
 ---
 
 ## 1. Executive Research Summary
 
-La présente étude de faisabilité et d'intelligence concurrentielle a été conduite pour valider ou invalider les hypothèses structurantes du Product Brief de **Reunitool** avant l'engagement des spécifications du PRD.
+Cette étude de faisabilité et d'intelligence de marché a été menée pour éprouver rigoureusement les hypothèses du Product Brief de **Reunitool** avant l'étape de spécification formelle (PRD).
 
-### Constats Majeurs
-1. **La bifurcation du marché confirme notre opportunité centrale** :
-   * D'un côté, les assistants d'intelligence de réunion (Otter, Fireflies, Fathom, Granola, Zoom AI Companion, Copilot) s'adressent à la productivité individuelle ou aux réunions d'équipe informelles. Ils traitent le résumé IA comme vérité définitive, ne gèrent aucun formalisme statutaire ni quorum, ignorent les réunions physiques hors-ligne et n'offrent aucun moteur de templates opposables.
-   * De l'autre, les portails de gouvernance d'entreprise (Diligent Boards, Sherpany) offrent la conformité légale et le suivi formel des résolutions, mais sont des outils traditionnels, lourds, excessivement onéreux (15k€ à 50k€/an), dénués de toute capture audio intelligente en temps réel et fondés sur la saisie manuelle.
-   * **Reunitool comble exactement cet angle mort** : la rigueur et l'auditabilité d'un portail de gouvernance, combinées à l'ergonomie et l'accélération d'une console de capture intelligente en environnement réel.
-2. **Le multi-microphone distribué par smartphones est un piège technique pour le MVP (High-Risk R&D)** :
-   * Les oscillateurs à quartz des smartphones grand public présentent un décalage d'horloge (*clock drift*) de 5 à 50 ppm, générant un décalage cumulatif de 18 à 180 ms par heure. Fusionner en temps réel ou sans serveur de traitement lourd plusieurs flux audio de téléphones concurrents provoque du filtrage en peigne (*comb filtering*), des échos et des dédoublements d'interventions. Cette capacité doit être **strictement différée en Post-MVP**, tout en conservant l'invariance conceptuelle `1 MeetingSession -> N CaptureSources`.
-3. **L'identification biométrique vocale est un risque réglementaire et d'adoption majeur** :
-   * En droit comparé (RGPD en Europe, Convention de Malabo de l'Union Africaine et lois nationales de protection des données comme la CIL au Burkina Faso ou la CDP au Sénégal), l'empreinte vocale est une **donnée biométrique sensible** exigeant un consentement explicite et des garanties d'hébergement draconiennes. Reunitool doit **exclure toute empreinte biométrique vocale du MVP** et s'appuyer sur l'attribution hybride (métadonnées visio, auto-présentation, marquage manuel assisté et correction a posteriori).
-4. **L'ancrage dans les exigences juridiques formelles (OHADA) crée un fossé défensif (Moat)** :
-   * Dans l'espace OHADA (17 pays d'Afrique de l'Ouest et Centrale), l'article 458 de l'AUSCGIE impose des mentions obligatoires strictes sous peine de nullité des délibérations du Conseil d'Administration (composition du bureau, constatation du quorum, détail des scrutins, signatures conjointes du président et d'un administrateur, tenue sur registre coté et paraphé). Aucun outil américain (Otter, Fireflies) ne sait produire un tel document. Notre moteur de templates à 4 dimensions et la chaîne de confiance `DRAFT_AI -> CONFIRMED_HUMAN -> OFFICIAL` sont validés comme des **différenciateurs structurels**.
+### Enseignements et Constats Majeurs
+1. **Une segmentation nette du marché validant notre créneau d'intervention** :
+   * Les assistants de réunion IA (Otter, Fireflies, Fathom, Granola, Copilot, Zoom AI Companion) sont orientés vers la productivité individuelle ou commerciale. Ils tendent à traiter la synthèse générée comme un produit fini sans hiérarchisation formelle de validation, n'intègrent pas la gestion des règles statutaires (quorum, scrutins), et ignorent les réunions physiques en environnement hors-ligne ou à connectivité dégradée.
+   * Les portails de gouvernance d'entreprise (Diligent Boards, Sherpany) offrent le cadre formel et la gestion documentaire statutaire, mais reposent sur des processus manuels lourds, sans intelligence de capture audio en temps réel, avec des coûts d'accès élevés (souvent 15k€ à 50k€/an).
+   * **Reunitool adresse l'espace intermédiaire** : combiner l'accélération d'une capture audio assistée par IA avec l'auditabilité, les contrôles de complétude et la continuité inter-séances attendus par les instances formelles.
+2. **Le multi-microphone distribué par smartphones relève de la R&D avancée** :
+   * En raison de la dérive d'horloge physique (*clock drift* de 5 à 50 ppm) inhérente aux composants grand public, fusionner simultanément plusieurs flux audio de smartphones sans synchronisation matérielle crée des décalages d'échantillons et des artefacts acoustiques (filtrage en peigne). Cette capacité est formellement classée en **R&D Future**, tandis que l'invariance conceptuelle `1 MeetingSession -> N CaptureSources` est préservée.
+3. **La biométrie vocale écartée au profit de l'Attribution Hybride Contextuelle** :
+   * L'usage d'empreintes vocales pour identifier des personnes de manière unique déclenche des exigences réglementaires renforcées en matière de données biométriques (consentement explicite, analyse d'impact, conformité RGPD / Convention de Malabo / législations nationales). Cette complexité n'étant pas requise pour la valeur cible du MVP, Reunitool retient une stratégie d'attribution contextuelle hybride.
+4. **Assistance à la conformité via les *Compliance / Governance Rule Packs*** :
+   * L'analyse des règles encadrant les délibérations (ex: droit OHADA des sociétés commerciales) confirme la pertinence d'outils vérifiant la complétude des mentions obligatoires (bureau, quorum, votes, signatures). Reunitool formalise cette approche par des modules configurables (`Rule Packs`), sans jamais se substituer au jugement juridique humain.
 
 ---
 
-## 2. Sources & Research Method
+## 2. Sources & Méthode de Recherche
 
-La recherche s'est appuyée sur :
-* Les documentations officielles développeurs et API/SDK de Google Workspace, Zoom Video Communications et Microsoft Graph Communications.
-* L'analyse technique des plateformes d'orchestration de bots (Recall.ai, Daily.co) et des mécanismes audio WebRTC.
-* L'étude des architectures concurrentes récentes (Granola.ai, Sherpany, Decisions for Teams, Diligent).
-* La recherche acoustique sur la synchronisation multi-microphones et la compensation de dérive d'horloge (*clock drift* / *cross-correlation*).
-* Le cadre juridique de l'Acte Uniforme OHADA relatif au droit des sociétés commerciales (AUSCGIE) et la Convention de Malabo sur la cybersécurité et la protection des données personnelles.
-* Les directives officielles d'ingénierie mobile pour l'exécution d'arrière-plan audio sur Android (Foreground Services) et iOS (`AVAudioSession` / Background Modes).
+Les investigations s'appuient sur :
+* Les documentations officielles développeurs de Google Workspace (Meet Media API, REST API), Zoom Video Communications (RTMS, Meeting SDK) et Microsoft Graph Communications (Calls Media Platform).
+* Les retours d'expérience d'ingénierie sur les infrastructures de capture de réunions (Recall.ai, architectures WebRTC).
+* L'étude comparative des solutions de meeting management et de gouvernance (Granola.ai, Sherpany, Decisions for Teams, Diligent).
+* Les travaux acoustiques sur l'alignement temporel par corrélation croisée et la dérive d'oscillateurs sur terminaux mobiles.
+* L'Acte Uniforme OHADA relatif au droit des sociétés commerciales et du groupement d’intérêt économique (AUSCGIE, notamment articles 454, 458, 459).
+* Les directives d'ingénierie mobile pour l'exécution d'arrière-plan audio sur Android (Foreground Services, Doze Mode) et iOS (`AVAudioSession`, `UIBackgroundModes`).
 
 ---
 
 ## 3. Matrice des Capacités Meet / Zoom / Teams
 
-L'analyse technique comparative des trois plateformes majeures en 2026 démontre qu'elles ne proposent pas du tout les mêmes points d'entrée :
+L'étude des trois plateformes majeures en 2026 montre des architectures très disparates, interdisant toute abstraction prématurée en une API unique :
 
 | Critère | Google Meet | Zoom | Microsoft Teams |
 | :--- | :--- | :--- | :--- |
-| **Accès Audio Direct (API/SDK)** | **Google Meet Media API** (WebRTC brut). En *Developer Preview*. Nécessite adhésion au programme Google Workspace Developer Preview pour le tenant et les participants. | **Realtime Media Streams (RTMS)** via WebSockets (par participant). SDK Meeting C++/Windows/Linux pour audio brut PCM 16LE. | **Microsoft Graph Calls Media Platform**. Requiert un bot hébergé sous Windows Server en C# (.NET uniquement). Pas de SDK Python/Node officiel. |
-| **Pistes Audio Séparées** | Disponible via Meet Media API (identifiant CSRC), mais complexe à décoder. | **Oui** nativement via RTMS ou via enregistrement local client ("separate audio files"). | Possible via bot applicatif C# recevant les paquets PCM par flux entrant. |
-| **Intégration Bot Réunion** | Déconseillé par Google (capcha / détection de bots). Nécessite navigateur headless (Puppeteer/Chromium) fragile. | **Très mature** via Zoom Meeting SDK (Linux headless). Écosystème très bien documenté. | Complexe : bot Azure AD avec permissions `Calls.AccessMedia.All` et consentement administrateur obligatoire. |
-| **Accès Post-Réunion (Transcripts)** | REST API Google Meet : récupération des artefacts Drive (Docs / Transcripts) si enregistrement activé. | REST API Cloud Recording / Transcript API très fluide et standard. | Graph API `/communications/onlineMeetings/{id}/transcripts` (format VTT/JSON). |
-| **Extensions Embarquées (Side Panel)** | **Google Meet Add-ons SDK** : permet d'ouvrir une iframe web dans le panneau latéral droit. Idéal pour Reunitool. | **Zoom Apps** : WebView intégrée dans le client Zoom (panneau latéral ou vue principale). | **Teams Meeting Apps** : Side panel pendant la réunion et onglets pré/post séance via Teams JS SDK. |
-| **Contraintes Administrateur** | Très fortes pour la Media API (activation Admin Console). Modérées pour un Add-on Meet. | Contrôle Admin sur l'installation des Apps Marketplace et accès aux webhooks. | **Critiques** : Nécessite l'approbation globale de l'Admin Tenant M365 pour les permissions Graph étendues. |
+| **Accès Flux Temps Réel** | **Meet Media API** (WebRTC brut). En *Developer Preview*. Soumis à l'activation admin et à l'adhésion au programme pour le tenant et les participants. | **Realtime Media Streams (RTMS)** via WebSockets (par participant). SDK Meeting natif C++/Linux pour flux PCM 16LE. | **Graph Calls Media Platform**. Nécessite un bot applicatif C# (.NET uniquement) hébergé sous Windows Server. |
+| **Pistes Séparées par Participant** | Disponible via Meet Media API (identifiant CSRC), complexe à manipuler. | **Oui** nativement via RTMS ou via enregistrement local client ("separate audio files"). | Possible via bot applicatif C# recevant les paquets PCM par flux entrant. |
+| **Récupération Post-Réunion** | REST API Google Meet : accès aux artefacts stockés sur Drive (Docs/Transcripts) si activés. | REST API Cloud Recording / Transcript standard et mature. | Graph API `/communications/onlineMeetings/{id}/transcripts` (VTT/JSON). |
+| **Extensions Embarquées (Side Panel)** | **Google Meet Add-ons SDK** : ouverture d'une iframe dans le panneau latéral. | **Zoom Apps** : WebView intégrée dans le client Zoom. | **Teams Meeting Apps** : Side panel pendant la réunion via Teams JS SDK. |
+| **Contraintes d'Autorisation** | Élevées pour la Media API. Modérées pour un Add-on Meet. | Contrôle Admin sur la Marketplace et les webhooks. | **Très strictes** : Consentement administrateur global du tenant M365 pour les permissions `Calls.AccessMedia.All`. |
 
-### Enseignement pour Reunitool
-Vouloir capturer l'audio brut temps réel de Teams/Meet/Zoom via des bots personnalisés en interne exigerait une infrastructure lourde (fermes de machines virtuelles Windows pour Teams, WebRTC custom pour Meet). **Recommandation ferme** :
-1. En MVP, traiter les visioconférences comme une source audio secondaire capturée via l'extension navigateur ou le client desktop/mobile, ou ingérée post-séance via import audio.
-2. En Post-MVP, passer par des passerelles d'infrastructure unifiées (type Recall.ai ou Zoom RTMS) plutôt que de réinventer trois couches de bots hétérogènes.
-
----
-
-## 4. Analyse Approfondie du Paysage Concurrentiel
-
-| Produit | Type de Réunion | Capture Physique & Offline | Speaker Attribution | Truth Tiering & Audit | Modèle de Documents & Gouvernance | Limite Majeure pour notre ICP |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Otter.ai** | Virtuel (bot) + Mobile basique | Mobile en ligne. Pas de vrai mode offline résilient. | Diarisation acoustique propriétaire. | **Inexistant**. Résumé IA généré sans validation formelle. | Résumé standardisé non personnalisable. | Conçu pour la prise de notes d'équipe, aucun formalisme statutaire ni traçabilité de décision. |
-| **Fireflies.ai** | Virtuel (bot) | Faible (app mobile minimale). | Diarisation cloud. | **Inexistant**. | Intégrations CRM/Slack, pas de moteur de PV juridique. | Outil commercial / productivité. Trop verbeux pour les instances de direction. |
-| **Granola.ai** | Virtuel (sans bot) & physique | Desktop (Mac/Win) et mobile récent. Pas de bot en réunion. | Basique / Inconnu fréquent. | **Partiel** : les notes humaines servent d'ancre au LLM. | Documents markdown / Notion propres mais non statutaires. | Outil individuel (single-user notepad). Pas de rôles (Secrétaire vs Président), pas de signature, pas d'actions partagées. |
-| **Zoom AI Companion** | Virtuel Zoom uniquement | **Néant**. | Lié au compte Zoom connecté. | **Inexistant** (synthèse générée automatiquement). | Résumé rigide envoyé par mail. | Enfermé dans Zoom, inopérant en salle physique ou réunion hybride multi-outils. |
-| **Teams Copilot** | Virtuel Teams uniquement | **Néant** (sauf matériel Teams Rooms coûteux). | Lié au compte M365. | **Inexistant**. | Notes dans OneNote/Loop. | Dépendance absolue à la licence M365 Copilot (30$/user/mois), aucun suivi hors de l'écosystème Microsoft. |
-| **Sherpany** | Physique & Hybride | Oui (iPad / Web), mais **sans capture audio IA**. | Saisie manuelle par le secrétaire. | **Élevé** (validation humaine stricte). | **Très fort** : Ordre du jour, PV d'administration, vote formel. | Pas d'IA de capture audio, très rigide, coûts d'entrée prohibitifs (>15 000 €/an). |
-| **Diligent Boards** | Conseil d'administration | Outils sécurisés pour tablettes, saisie manuelle. | Manuelle. | **Certifié / Légal**. | PV statutaires, conformité boursière/réglementaire. | "Dinosaure" institutionnel : zéro meeting intelligence moderne, déploiement sur plusieurs mois. |
+### Arbitrage Produit pour le MVP
+Le MVP de Reunitool **ne dépendra d'aucun bot de réunion distant ni d'agrégateur tiers payant (Recall.ai)**.
+* **MVP Supporté** : Import de fichiers audio/vidéo enregistrés, import de transcripts préexistants, et capture physique/mobile autonome.
+* La capture desktop locale de l'audio système pourra être étudiée comme complément si elle est stable sur les OS cibles, sans constituer une dépendance bloquante.
+* Les passerelles temps réel (RTMS, Media API, Graph) restent des adaptateurs spécifiques (`CaptureSourceAdapter`) pour les versions ultérieures.
 
 ---
 
-## 5. Recherche sur la Capture en Réunion Physique
+## 4. Analyse du Paysage Concurrentiel
 
-### 5.1 Enregistrement Mobile Long & Gestion d'Arrière-Plan
-* **Android** : L'enregistrement de 2 à 4 heures en arrière-plan impose l'usage d'un **Foreground Service** avec notification permanente (`startForeground()`) et d'un `WakeLock` partiel (`PARTIAL_WAKE_LOCK`). Sans cela, le système d'économie d'énergie (Doze Mode) tue le processus après 15 à 30 minutes de veille.
-* **iOS** : L'enregistrement continu impose l'activation de `UIBackgroundModes` avec la catégorie `audio` et une configuration explicite de `AVAudioSession` (`AVAudioSessionCategoryRecord` ou `PlayAndRecord`). L'enregistrement s'arrête si une interruption non gérée survient (appel téléphonique entrant, alarme). L'application doit implémenter les écouteurs d'interruption `AVAudioSessionInterruptionNotification` pour reprendre immédiatement dès la fin de l'appel.
-
-### 5.2 Résilience aux Pannes et Découpage en Chunks
-* **Fait vérifié** : Conserver un fichier WAV/M4A ouvert en écriture continue sans validation de fin de fichier corrompt l'entête (*header*) en cas de déchargement brutal de batterie ou de crash de l'application.
-* **Bonne pratique industrielle** :
-  1. Enregistrer par **segments locaux autonomes de 60 à 120 secondes** (format AAC/Opus dans conteneur supportant le streaming comme CAF ou chunks bruts).
-  2. Indexer chaque chunk dans une base locale SQLite/Room/CoreData avec son statut (`RECORDED`, `SYNCED`, `ERROR`).
-  3. Téléverser les chunks en arrière-plan via une API d'upload résiliente (*tus protocol* ou équivalent).
-  4. En cas de coupure réseau, la capture locale continue sans aucune perturbation ; la synchronisation rattrape le retard dès le retour de la connectivité.
+| Produit | Type de Réunion | Capture Physique & Offline | Speaker Attribution | Chaîne de Validation & Vérité | Modèle Documentaire | Limite pour notre ICP |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Otter.ai / Fireflies.ai** | Virtuel prioritaire (bots) | Mobile basique en ligne. Pas de vrai offline résilient. | Diarisation acoustique propriétaire ou cloud. | Synthèse générée sans cycle de validation explicite. | Résumé standardisé, intégrations CRM/Slack. | Conçu pour la prise de notes informelle ; inadapté au formalisme d'instance et aux exigences de conformité. |
+| **Granola.ai** | Virtuel & physique (sans bot) | Desktop (Mac/Win) et mobile récent. Pas de bot en réunion. | Basique / Fréquemment non attribué. | Les notes humaines servent d'ancre au LLM pour étoffer la synthèse. | Notes markdown / Notion soignées, orientation individuelle. | Outil mono-utilisateur. Pas de gestion de rôles (Secrétaire vs Président), ni de suivi d'engagements inter-séances. |
+| **Zoom AI / Teams Copilot** | Virtuel captif (Zoom/Teams) | Inexistant sans équipement de salle propriétaire. | Lié au compte connecté. | Synthèse automatique sans workflow de réconciliation formelle. | Format rigide propriétaire. | Enfermé dans l'écosystème de l'éditeur ; inopérant en séance physique hors-ligne. |
+| **Sherpany / Diligent Boards** | Physique & Hybride | Oui (tablettes/web), mais **sans capture audio intelligente**. | Saisie manuelle par le secrétaire. | Validation humaine stricte et formelle. | PV d'administration, respect de l'ordre du jour, vote formel. | Outils traditionnels très coûteux (15k€ - 50k€/an), lourds à déployer, dépourvus d'assistance IA à la capture. |
 
 ---
 
-## 6. Faisabilité du Multi-Sources & Hybride (`1 MeetingSession -> N CaptureSources`)
+## 5. Recherche sur la Capture en Réunion Physique & Offline
 
-### Analyse Technique de la Synchronisation Multi-Micros
-L'idée séduisante de faire fonctionner simultanément les téléphones de plusieurs participants sur la table pour créer un "super micro-array" se heurte à des réalités physiques strictes :
-1. **Clock Drift (Dérive d'Horloge)** : Chaque smartphone possède sa propre horloge matérielle. La dérive typique oscille entre 5 et 50 microsecondes par seconde. Sur 2 heures, deux smartphones enregistrant à 48 kHz dérivent de plusieurs milliers d'échantillons, créant un décalage temporel perceptible (jusqu'à 0,5 seconde).
-2. **Effet Larsen et Comb Filtering** : Si deux sources sont mélangées sans alignement d'échantillons à la milliseconde, les interférences de phase rendent l'audio caverneux et dégradent la précision de la transcription par le modèle ASR.
-3. **Classification de Complexité BMAD** :
+### 5.1 Gestion de l'Arrière-Plan Mobile
+* **Android** : Un enregistrement de longue durée (2 à 4h) requiert impérativement un **Foreground Service** avec notification permanente (`startForeground()`) et l'acquisition d'un `PARTIAL_WAKE_LOCK`. À défaut, le mécanisme d'optimisation Doze Mode suspend le thread après quelques minutes d'inactivité de l'écran.
+* **iOS** : La continuité nécessite la déclaration de `UIBackgroundModes` avec la composante `audio` et la configuration d'une `AVAudioSession` adaptée. L'application doit obligatoirement écouter les interruptions système (`AVAudioSessionInterruptionNotification`, ex: appel téléphonique entrant) pour mettre en pause proprement le flux et notifier l'utilisateur de la reprise.
 
-| Composante Multi-Source | Niveau de Complexité | Statut Recommandé |
+### 5.2 Résilience et Découpage en Chunks
+* **Principe d'intégrité validé** : Éviter d'écrire un fichier audio continu unique sans validation régulière, sous peine de corrompre l'entête du conteneur en cas d'extinction brutale de la batterie.
+* **Architecture recommandée** :
+  1. Écriture locale sur le stockage persistant par **chunks autonomes de 60 secondes** (AAC/Opus).
+  2. Indexation locale en base (SQLite/Room/CoreData) avec état de synchronisation (`RECORDED`, `PENDING_UPLOAD`, `SYNCED`).
+  3. Protocole d'upload résilient par blocs en tâche de fond.
+
+---
+
+## 6. Faisabilité du Multi-Sources (`1 MeetingSession -> N CaptureSources`)
+
+Il convient de distinguer rigoureusement la modélisation métier et le traitement du signal acoustique :
+
+* **Invariant de Domaine** : Une session de réunion (`MeetingSession`) est une entité unique pouvant référencer plusieurs sources (`CaptureSources` : fichier audio salle, enregistrement mobile, transcript importé).
+* **Déclinaison par phase** :
+  * **MVP** : Une seule source audio active principale par espace physique. Possibilité d'attacher des artefacts complémentaires (fichiers importés, transcript textuel) sur une timeline unifiée.
+  * **Post-MVP** : Gestion d'une source principale et d'une source de secours, ou association d'un flux physique et d'un flux distant sans mixage destructif.
+  * **R&D Future (Exclue du MVP)** : Réseau de smartphones distribués (*microphone swarm*) avec beamforming logiciel. En raison de la dérive d'horloge (*clock drift* de 5 à 50 ppm, soit 18 à 180 ms de décalage par heure), la fusion acoustique simultanée sur du matériel grand public exige une R&D lourde non justifiée à ce stade.
+
+---
+
+## 7. Identification des Locuteurs : L'Approche Hybride Contextuelle
+
+### 7.1 Cadre Juridique et Données Biométriques
+* L'utilisation d'empreintes vocales pour identifier des personnes de manière unique relève, selon les juridictions (ex: RGPD Art. 9, Convention de Malabo Art. 14, lois nationales de protection des données), du traitement de **données biométriques**.
+* Ce type de traitement déclenche des contraintes renforcées : recueil d'un consentement explicite préalable, analyses d'impact sur la protection des données (AIPD), exigences de sécurité et de localisation des données.
+* Cette lourdeur juridique et opérationnelle n'étant pas nécessaire à la valeur d'usage du MVP, **la biométrie vocale est écartée**.
+
+### 7.2 Composantes de l'Attribution Hybride Contextuelle
+Le système s'appuie sur une combinaison de signaux pragmatiques :
+1. **Diarisation acoustique non nominative** : Découpage par locuteurs anonymes (`SPEAKER_01`, `SPEAKER_02`).
+2. **Métadonnées de session** : Rapprochement avec la liste des participants convoqués et présents.
+3. **États natifs acceptés** : Tolérance explicite de `SPEAKER_UNKNOWN` et identification de `OVERLAPPING_SPEECH` sans forcer d'attribution erronée.
+4. **Heuristiques lexicales d'auto-présentation** : Détection des formules d'introduction ("Bonjour, ici le Directeur Financier...") pour proposer une attribution avec indice de confiance.
+5. **Console d'assistance en séance (Facultative)** : Possibilité pour le secrétaire d'associer un orateur en direct d'un simple clic.
+6. **Réconciliation post-séance** : Correction et réattribution rapide lors de la revue sur desktop.
+
+---
+
+## 8. Vérité & Traçabilité : Chaîne de Confiance Tripartite
+
+Reunitool structure la validation selon trois paliers étanches :
+
+$$\text{DRAFT\_AI} \xrightarrow{\text{Revue Secrétaire}} \text{CONFIRMED\_HUMAN} \xrightarrow{\text{Approbation / Signature}} \text{OFFICIAL\_APPROVED}$$
+
+* **DRAFT_AI** : Inférence ou extraction suggérée par l'IA à partir du transcript.
+* **CONFIRMED_HUMAN** : Élément revu, corrigé ou validé par le secrétaire ou gestionnaire de séance.
+* **OFFICIAL / APPROVED** : Document ou résolution validé selon le circuit d'approbation officiel de l'organisation.
+* **Garantie de provenance** : Toute décision ou action extraite doit être ancrée dans le transcript (timestamp début/fin, citation textuelle brute, orateur associé). Le système doit explicitement **s'abstenir** ou signaler une incertitude plutôt que d'extrapoler une décision ambiguë.
+
+---
+
+## 9. Moteur de Templates Documentaires & Séparation des Données
+
+Le moteur documentaire à 4 dimensions (Présentation, Structure, Data Mapping, Règles de génération) repose sur un principe de conception fondamental :
+
+### 9.1 Champs Déterministes (Deterministic Fields)
+* *Exemples* : Noms et rôles des participants, relevé de présence, constatation du quorum, décompte des votes, dates, responsables d'actions, statut de validation.
+* *Règle* : Ces données proviennent directement de la structure validée du *Meeting Record*. **Le LLM ne doit en aucun cas les reformuler ou les réécrire librement.** Elles sont injectées de façon déterministe dans le template (ex: via Carbone ou `docx-templates`).
+
+### 9.2 Récit Généré (Generated Narrative)
+* *Exemples* : Synthèse des débats par point d'ordre du jour, résumé exécutif global.
+* *Règle* : Ces sections narratives peuvent être produites avec assistance par IA, sous supervision humaine et avec maintien des liens de provenance vers les débats sources.
+
+---
+
+## 10. Registre d'Actions & Continuité Inter-Séances (N $\rightarrow$ N+1)
+
+### Arbitrage de Périmètre MVP
+Reunitool ne cherche pas à concurrencer Jira, Asana ou Trello :
+* **Périmètre d'une Action MVP** : Responsable, description claire, échéance éventuelle, statut initial (`OPEN`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `CANCELLED`), contexte/source de l'engagement, réunion d'origine.
+* **Boucle de Continuité N $\rightarrow$ N+1** :
+  1. Les actions ouvertes de la séance N sont automatiquement reprises lors de la préparation de la séance N+1 (généralement au point d'ordre du jour dédié à la revue des actions passées).
+  2. Lors de la séance N+1, le statut de chaque action peut être pointé (reconduite, clôturée, bloquée).
+* **Exclusions fermes du MVP** : Sous-tâches, diagrammes de Gantt, dépendances complexes, kanbans de développement, gestion de projet généraliste. Les exports vers Jira/Asana pourront intervenir ultérieurement par connecteurs.
+
+---
+
+## 11. Cadre Juridique des Délibérations : L'Exemple du Droit OHADA
+
+L'Acte Uniforme relatif au droit des sociétés commerciales et du GIE (AUSCGIE) illustre la rigueur des exigences applicables aux instances statutaires :
+
+* **Article 454** : Définit les règles de validité des délibérations du Conseil d'Administration : présence effective d'au moins la moitié des administrateurs (quorum) et décisions prises à la majorité des membres présents ou représentés (sauf statuts prévoyant une majorité plus forte).
+* **Article 458** : Impose que les délibérations soient constatées par des **procès-verbaux établis sur un registre spécial** tenu au siège social, coté et paraphé par l'autorité judiciaire compétente (ou sur feuilles mobiles numérotées et paraphées). Mentionne obligatoirement la date, le lieu, les administrateurs présents, représentés ou absents, les autres participants, ainsi que la survenance d'éventuels incidents techniques en cas de recours à la visioconférence.
+* **Article 459** : Fixe les conditions de certification et signature des procès-verbaux (signature du président de séance et d'au moins un administrateur ; en cas d'empêchement du président, signature par au moins deux administrateurs).
+
+### Repositionnement Produit : *Compliance / Governance Rule Packs*
+Reunitool ne doit pas prétendre "garantir universellement la conformité légale". L'outil intègre plutôt la notion de **Rule Packs** configurables (ex: `OHADA_BOARD`, `INTERNAL_CODIR`, `PROJECT_COMMITTEE`, `MINISTRY_COMMITTEE`) :
+* Le Rule Pack spécifie les contrôles de complétude (présence des mentions de bureau, calcul automatique de conformité du quorum selon l'Art. 454, traçabilité des votes, signatures attendues).
+* Il produit un document structuré et contrôlé, **prêt pour approbation et signature**, tout en laissant la responsabilité de la validation juridique aux personnes habilitées.
+
+---
+
+## 12. Matrice de Différenciation Produit Révisée
+
+L'évaluation concurrentielle est réétalonnée selon une échelle prudente :
+
+| Capacité Produit | Classification | Justification & Positionnement Reunitool |
 | :--- | :--- | :--- |
-| **Multi-sources asynchrone (Fallback)** : Le secrétaire enregistre sur son mobile ; si panne, un second appareil prend le relais. | **Modéré** (gestion d'état de session). | **MVP** |
-| **Source principale + Source secondaire visio** : 1 flux salle physique + 1 flux entrant Zoom/Meet. | **Complexe** (choix de piste dominante par segment). | **Post-MVP (V1.5)** |
-| **Microphone distribué simultané (Swarm sur table)** : Fusion acoustique de 5 téléphones pour beamforming. | **High-Risk R&D** (nécessite corrélation croisée dynamique, rééchantillonnage et compensation de phase). | **R&D Future (Exclure du MVP)** |
+| **Transcription audio (ASR)** | **Commodity** | Accessible via de multiples API (Whisper, Gemini, Azure). Aucune différenciation sur le moteur ASR lui-même. |
+| **Résumé généraliste de réunion** | **Commodity** | Présent dans toutes les solutions courantes. Faible valeur pour les instances formelles sans ancrage précis. |
+| **Chaîne de validation tripartite (Truth Tiering)** | **Potential Structural Differentiator** | `DRAFT_AI -> CONFIRMED -> OFFICIAL` avec traçabilité vers la preuve. Répond directement aux exigences d'intégrité des directions. |
+| **Le *Meeting Record* vérifiable** | **Potential Structural Differentiator** | Structure pivot unifiée reliant ordre du jour, présences, délibérations, décisions et preuves. |
+| **Boucle d'engagements N $\rightarrow$ N+1** | **Potential Differentiator** | Continuité institutionnelle native sans nécessiter d'outil tiers de gestion de projet. |
+| **Capture mobile résiliente hors-ligne** | **Potential Differentiator** | Conçue pour résister aux aléas réseau du terrain, là où les solutions web-first échouent. |
+| **Génération documentaire par Rule Packs** | **Potential Structural Differentiator** | Production de documents statutaires et administratifs structurés avec séparation strict déterministe / narratif. |
+| **Attribution hybride des locuteurs** | **Under-served Capability** | Alternative pragmatique à la biométrie vocale lourde, tolérant nativement `SPEAKER_UNKNOWN`. |
+| **Modes continus (Passive / Assisted)** | **Common Capability (Execution Focus)** | Offrir une assistance sans imposer de contrainte d'usage en séance. |
+| **Microphones distribués (Swarm)** | **High-Risk R&D** | Problème de dérive d'horloge. Différé en R&D future. |
+| **Module Conférences / Q&A grand public** | **Future Extension** | Extension modulaire du moteur de séance, hors focus du MVP gouvernance. |
 
 ---
 
-## 7. Analyse de l'Identification des Locuteurs & Contraintes Biométriques
+## 13. Définition des POCs Recommandés & Critères Révisés
 
-### 7.1 Les Quatre Niveaux d'Identification
-1. **Diarisation non supervisée (Cloud/Locale)** : Regroupe les voix par clusters acoustiques (`SPEAKER_00`, `SPEAKER_01`). Précision : 80-90% en salle calme, chute sous les 65% en milieu réverbérant ou bruyant.
-2. **Identification par Auto-Présentation** : Détection lexicale des formules d'introduction ("Je m'appelle...", "Ici le directeur financier..."). Efficace pour initialiser le nom du locuteur avec un score de confiance.
-3. **Marquage Manuel Assisté (Temps réel ou post-séance)** : Le secrétaire associe un cluster ou une prise de parole à un participant d'un clic. **Approche la plus robuste et la moins risquée.**
-4. **Biométrie Vocale (Voice Fingerprinting)** : Comparaison avec une empreinte vocale pré-enregistrée.
+Avant d'engager le développement, trois expérimentations techniques ciblées sont recommandées :
 
-### 7.2 Obstacle Juridique Majeur de la Biométrie Vocale
-* En droit européen (RGPD Art. 9) et africain (Convention de Malabo Art. 14, lois nationales CIL/CDP), la voix humaine devient une **donnée biométrique sensible** dès lors qu'elle est traitée pour identifier un individu de manière unique.
-* Cela exige :
-  - Un recueil préalable de consentement explicite, écrit et révocable de chaque participant.
-  - Une analyse d'impact sur la protection des données (AIPD / DPIA).
-  - Un stockage sécurisé des vecteurs d'empreinte vocale avec interdiction de transfert hors frontières sans autorisation.
-* **Conclusion impérative** : **Reunitool ne doit PAS intégrer de biométrie vocale dans son MVP.** L'attribution hybride (Diarisation ASR + Auto-présentation + Validation manuelle du secrétaire) est juridiquement sûre, techniquement éprouvée et parfaitement conforme à notre principe de *Truth Tiering*.
+### POC-1 : Résilience de la Capture Mobile en Conditions Réelles
+* **Objectif Produit** : *Une interruption de réseau ne doit pas provoquer de perte de l'enregistrement audio capturé localement sur un appareil supporté.*
+* **Scénarios de test à éprouver** :
+  1. Enregistrement continu de 120 minutes avec écran verrouillé (Doze Mode Android / Background iOS).
+  2. Coupure brutale du réseau (passage en mode avion) pendant 30 minutes, puis reconnexion.
+  3. Interruption par appel téléphonique entrant ou alarme système.
+  4. Simulation d'un crash de l'application ou arrêt forcé, avec vérification de la reprise et de l'intégrité des chunks enregistrés.
+  5. Comportement en contexte de stockage résiduel faible et batterie faible.
 
----
+### POC-2 : Moteur Documentaire 4D & Séparation Déterministe / Narratif
+* **Objectif Produit** : Valider l'assemblage sans rupture d'un document DOCX/PDF officiel à partir d'un JSON *Meeting Record*.
+* **Critères mesurés** :
+  1. Injection exacte et non altérée des champs déterministes (tableaux de présence, quorum, votes).
+  2. Insertion des sections narratives assistées par IA.
+  3. Évaluation du rendu visuel et respect de la charte graphique sans intervention manuelle post-génération.
 
-## 8. IA & Truth Tiering : Patterns de Vérifiabilité
-
-### 8.1 Pattern Validé : Chaîne de Confiance Tripartite
-Le modèle formalisé par Reunitool est novateur face à la concurrence :
-
-$$\text{DRAFT\_AI} \xrightarrow{\text{Revue Secrétaire}} \text{CONFIRMED\_HUMAN} \xrightarrow{\text{Signature/Approbation}} \text{OFFICIAL\_APPROVED}$$
-
-Dans les assistants actuels (Otter, Fireflies), le statut est binaire : ce que l'IA écrit est considéré comme définitif, obligeant l'utilisateur à éditer un texte continu sans historique de validation.
-
-### 8.2 Ancrage par Preuve Source (Grounded Attribution)
-Chaque fait extrait (décision, action, résolution) doit conserver dans le *Meeting Record* :
-* Le segment audio source (timestamp début / fin).
-* La citation textuelle brute du transcript.
-* L'orateur attesté au moment de la parole.
-* L'éventuelle note humaine prise en direct servant d'ancre prioritaire.
-* La règle anti-hallucination : **Interdiction de générer une décision si elle ne s'appuie pas sur au moins une ancre textuelle explicite ou une confirmation du gestionnaire de séance.**
+### POC-3 : Extraction Structurée & Comportement Face à l'Ambiguïté
+* **Objectif Produit** : Évaluer la fidélité de l'extraction assistée par IA sur des enregistrements de réunions réelles.
+* **Critères mesurés** :
+  1. Taux de décisions et actions correctement identifiées.
+  2. Taux de faux positifs (décisions inventées ou inférées sans accord explicite).
+  3. Taux de couverture de la provenance (chaque action est-elle correctement reliée à son extrait source ?).
+  4. Capacité du système à s'abstenir ou à marquer une incertitude lorsque le débat n'aboutit pas à une conclusion claire.
 
 ---
 
-## 9. Génération Documentaire : Validation du Moteur 4D
+## 14. Principaux Risques Résiduels & Atténuation
 
-L'analyse des moteurs de templating documentaire (Carbone.io, `docx-templates`, Typst) confirme que l'approche 4D de Reunitool est la seule capable de satisfaire les exigences des instances statutaires :
-
-1. **Présentation** : Séparation stricte du style graphique (en-tête officiel, logos, marges, typographie d'entreprise via gabarit DOCX).
-2. **Structure** : Ordre logique des sections (Présences / Quorum $\rightarrow$ Approbation du PV précédent $\rightarrow$ Points de l'ordre du jour $\rightarrow$ Relevé de décisions $\rightarrow$ Signatures).
-3. **Data Mapping** : Injection des données certifiées du *Meeting Record* (variables, tableaux dynamiques des présences et des votes).
-4. **Règles de Génération (Generation Rules)** :
-   * Conditions d'inclusion (`IF quorum_reached`, `IF vote_exists`).
-   * Niveau de confidentialité (`IF confidential_section AND user_clearance < HIGH THEN redact`).
-   * Traitement différencié : les synthèses de débats sont générées par IA avec supervision, les résolutions et résultats de vote sont insérés de manière strictement déterministe (zéro intervention créative du LLM).
+1. **Risque de Charge Cognitive pour le Secrétaire** : Risque que la console d'assistance détourne l'attention de la séance.
+   * *Atténuation* : Principe cardinal garanti — le mode *Passive* fonctionne de bout en bout sans aucune interaction requise en séance.
+2. **Risque de Dérive Fonctionnelle vers la Gestion de Projet** : Risque de vouloir traiter l'exécution fine des tâches dans Reunitool.
+   * *Atténuation* : Verrouillage strict du registre aux engagements de séance (responsable, échéance, statut simple), délégation de l'exécution détaillée aux outils spécialisés.
+3. **Risque d'Instabilité sur les Écosystèmes Mobiles Hétérogènes** : Risque de disparités de gestion d'énergie selon les constructeurs Android.
+   * *Atténuation* : Validation ciblée sur les versions majeures d'OS via le POC-1 avant déploiement général.
 
 ---
 
-## 10. Actions & Continuité Inter-Réunions (Boucle N $\rightarrow$ N+1)
+## 15. Recommandations d'Ajustement du Product Brief
 
-### Frontière Fonctionnelle avec les Outils de Gestion de Projet (Jira / Asana)
-Reunitool ne doit pas devenir un Jira ou un Asana. Les outils de gestion de projet gèrent des sprints, des sous-tâches techniques et des kanbans complexes.
-
-**Le rôle de Reunitool est la Continuité de Gouvernance** :
-* Une action de réunion est un **engagement institutionnel** : *Qui* s'est engagé devant le comité, *sur quoi*, pour *quelle date*, et *dans quel contexte décisionnel*.
-* **La boucle N $\rightarrow$ N+1 (Unique sur le marché)** :
-  1. Clôture de la séance N : 5 actions sont enregistrées au statut `OPEN`.
-  2. Préparation de la séance N+1 : Reunitool importe automatiquement au point 1 de l'ordre du jour ("Revue des actions de la séance précédente") la liste des 5 actions avec leur statut à jour (`IN_PROGRESS`, `DONE`, `BLOCKED`).
-  3. Pendant la séance N+1 : Le secrétaire acte d'un clic si l'action est reconduite, close ou levée.
-* Les intégrations Jira/Asana/Planner doivent être de simples passerelles d'export unidirectionnelles ou de synchronisation de statut via webhooks (rôle parfait pour l'orchestrateur n8n).
+1. **Intégration formelle des deux arbitrages PO** :
+   * Capture visio MVP cantonnée à l'import de fichiers / transcripts et à la capture locale, sans bots natifs.
+   * Registre d'actions borné aux engagements de séance avec boucle N $\rightarrow$ N+1, sans modules de gestion de projet avancés.
+2. **Harmonisation de la conformité statutaire** :
+   * Remplacement de toute mention de "conformité garantie" par le concept de **Rule Packs** d'assistance à la gouvernance.
+3. **Régularisation terminologique** :
+   * Utilisation systématique de termes qualifiés (*document officiel*, *document auditable*, *document validé*).
 
 ---
 
-## 11. Mémoire Organisationnelle : Dépasser le RAG Naïf
+## 16. Verdict sur la Préparation au PRD
 
-### La Limite du RAG Vectoriel Classique
-Un RAG classique (recherche par similarité de cosinus sur des morceaux de texte découpés en chunks) échoue systématiquement sur les questions d'évolution stratégique :
-* *Question utilisateur* : "Pourquoi avons-nous abandonné le fournisseur X entre mars et juin ?"
-* Le RAG naïf renvoie des bribes disjointes de réunions sans comprendre la causalité chronologique ni l'autorité de la décision finale par rapport à une simple discussion préparatoire.
+**Avis BMAD** : **READY (FEU VERT)** pour l'engagement du PRD ([`bmad-prd`](file:///home/carlos-simpore/StudioProjects/reunitool/.agents/skills/bmad-prd/SKILL.md)).
 
-### Approche Recommandée : GraphRAG Temporel & Bi-temporel
-Pour supporter la mémoire institutionnelle (Post-MVP), Reunitool doit structurer le *Meeting Record* sous forme d'événements de connaissances temporels :
-* **valid_at** (date de la décision effective) vs **recorded_at** (date de tenue de la séance).
-* **Relations sémantiques typées** : `Session_B [amends] Decision_A`, `Action_1 [stems_from] Resolution_3`.
-* Ce modèle relationnel/graphe permet de reconstituer fidèlement la chaîne de causalité sans hallucination.
-
----
-
-## 12. Contraintes Mobiles & Environnements Hors-Ligne
-
-| Contrainte Technique | Risque Opérationnel | Solution d'Ingénierie Requise |
-| :--- | :--- | :--- |
-| **Coupure réseau en cours de séance** | Arrêt du streaming, perte des données. | **Écriture locale exclusive en premier** sur stockage flash persistant (IndexedDB / SQLite / Fichiers sécurisés). Téléversement différé par blocs indépendants (*chunked background upload*). |
-| **Appel entrant sur le téléphone du secrétaire** | Interruption immédiate du flux micro par l'OS. | Interception de l'état de téléphonie, basculement en pause propre et reprise automatique avec notification visuelle et sonore discrète. |
-| **Écran verrouillé / Mise en veille** | Fermeture du process par le système de gestion de batterie. | Configuration d'un Foreground Service (Android) avec notification persistante et de la catégorie audio d'arrière-plan (iOS). |
-| **Crash système ou déchargement de batterie** | Fichier audio corrompu et illisible. | Conteneurs audio sans entête finale obligatoire (chunks AAC/Opus autonomes de 60s) indexés en base locale. En cas de reboot, récupération à 99% du temps d'enregistrement. |
-
----
-
-## 13. Sécurité, Souveraineté & Spécificités Juridiques (OHADA / Afrique de l'Ouest)
-
-### 13.1 L'Obligation Légale du Registre des Délibérations en Droit OHADA
-L'article 458 de l'Acte Uniforme OHADA sur les Sociétés Commerciales (AUSCGIE) constitue un argument commercial et produit décisif dans 17 pays :
-* Les délibérations du Conseil d'Administration doivent être constatées par des **procès-verbaux inscrits sur un registre spécial coté et paraphé par un juge**.
-* Le PV doit contenir obligatoirement : date, lieu, composition du bureau (président et secrétaire), liste des administrateurs présents/représentés pour le calcul du quorum, texte des résolutions votées avec détail des voix, et signature conjointe du président et d'au moins un administrateur.
-* Tout PV non conforme ou signé unilatéralement encourt la nullité des délibérations.
-* **Impact Reunitool** : La plateforme peut garantir la conformité OHADA en automatisant la vérification de ces mentions dans le template de PV, offrant une proposition de valeur unique et inaccessible aux outils anglo-saxons génériques.
-
-### 13.2 Souveraineté & Résidence des Données
-* Les gouvernements, agences publiques et grandes entreprises d'Afrique de l'Ouest et Centrale (Côte d'Ivoire, Sénégal, Burkina Faso, Cameroun, etc.) imposent de plus en plus que les délibérations confidentielles de leurs comités ne transitent pas par des clouds publics non maîtrisés où les LLM réutilisent les données pour l'entraînement.
-* **Exigence ferme** : Clarté absolue sur la politique "zéro rétention pour entraînement" des API d'IA utilisées et possibilité d'hébergement régional ou sur cloud souverain (ex: datacenters locaux ou instances dédiées).
-
----
-
-## 14. Matrice de Différenciation Produit
-
-| Capacité Produit | Classification Marché | Justification & Positionnement Reunitool |
-| :--- | :--- | :--- |
-| **Transcription audio (ASR)** | **COMMODITY** | Accessible via de multiples moteurs (Whisper, Gemini, Azure Speech). Reunitool ne doit pas développer son propre modèle ASR. |
-| **Résumé généraliste de réunion** | **COMMODITY** | Présent dans tous les outils (Otter, Teams, Zoom). Valeur perçue faible pour les instances formelles. |
-| **Chaîne de confiance (*Truth Tiering*)** | **STRUCTURAL DIFFERENTIATOR** | `DRAFT_AI -> CONFIRMED -> OFFICIAL` avec traçabilité vers la preuve source. Aucun concurrent grand public ne l'implémente avec cette rigueur. |
-| **Le *Meeting Record* unifié** | **STRUCTURAL DIFFERENTIATOR** | Entité pivot reliant débats, décisions, votes, présences et actions dans une structure auditable pérenne. |
-| **Boucle d'actions N $\rightarrow$ N+1** | **DIFFERENTIATED EXECUTION** | Réinjection automatique des actions en cours dans l'ordre du jour de la réunion suivante. Rapprochement direct entre gouvernance et exécution. |
-| **Capture mobile résiliente 100% offline** | **DIFFERENTIATED EXECUTION** | Élimine la dépendance à une connexion stable en salle de réunion. Adapté aux contextes terrain réels. |
-| **Moteur de templates 4D statutaires** | **STRUCTURAL DIFFERENTIATOR** | Production de documents juridiquement et administrativement conformes (OHADA / Décrets / Règlements intérieurs). |
-| **Modes d'intervention continus (Passive/Assisted)** | **DIFFERENTIATED EXECUTION** | Zéro contrainte obligatoire en séance, mais assistance à forte valeur pour le secrétaire sans friction. |
-| **Microphones distribués (Swarm)** | **HIGH-RISK R&D** | Problème physique complexe de dérive d'horloge (*clock drift*). **À exclure formellement du MVP**. |
-| **Biométrie vocale automatique** | **HIGH-RISK R&D / LEGAL RISK** | Barrière réglementaire sévère (données biométriques). **Remplacée par l'attribution hybride**. |
-| **Conférences / Q&A grand public** | **DEFER (Extension Future)** | Pertinent pour de grands panels, mais risquerait de diluer l'effort MVP centré sur la gouvernance. |
-
----
-
-## 15. Inconnues Techniques & POCs Obligatoires avant Implémentation
-
-Avant de finaliser les spécifications détaillées du PRD et de l'architecture, trois POCs (Proof of Concept) ciblés sont requis :
-
-1. **POC-1 : Robustesse de l'enregistrement mobile continu en arrière-plan**
-   * *Objectif* : Valider sur un terminal Android d'entrée de gamme et un iPhone la capacité à enregistrer 180 minutes en continu en arrière-plan avec découpage en chunks locaux de 60s, simulation de coupure réseau et simulation d'un appel téléphonique entrant.
-   * *Critère de succès* : 0% de perte audio, reprise automatique après appel, synchronisation complète dès reconnexion.
-2. **POC-2 : Moteur de génération DOCX/PDF 4D avec sections conditionnelles**
-   * *Objectif* : Implémenter un gabarit de PV formel (avec tableau de présence, calcul de quorum et relevé de décisions conditionnel) alimenté par un objet JSON *Meeting Record*.
-   * *Critère de succès* : Rendu visuel 100% conforme à un modèle de PV d'entreprise sans cassure de mise en page.
-3. **POC-3 : Algorithme de réconciliation de transcript & extraction sans hallucination**
-   * *Objectif* : Éprouver le prompt de structured extraction sur un enregistrement réel de réunion avec discours croisés et vérifier qu'aucune décision n'est inventée lorsque le débat est ambigu.
-   * *Critère de succès* : Zéro décision orpheline non étayée par un timestamp et attribution honnête de `SPEAKER_UNKNOWN` en cas de doute.
-
----
-
-## 16. Principaux Risques Produit Identifiés par le Recon
-
-1. **Risque d'Ergonomie en Séance (Cognitive Overload)** : Si le secrétaire de séance a l'impression de devoir piloter un tableau de bord d'avion au lieu de suivre les échanges, il repoussera l'outil.
-   * *Mitigation* : Le mode *Passive* (simple enregistrement et post-traitement) doit offrir une valeur déjà immense sans toucher à l'écran.
-2. **Risque de Dérive vers un Système de Gestion de Tâches Généraliste** : Vouloir concurrencer Jira, Asana ou Trello détruirait le focus du produit.
-   * *Mitigation* : Reunitool s'arrête au registre des engagements institutionnels de séance et s'interface avec les outils de gestion de projet existants.
-3. **Risque de Dépendance aux APIs de Visioconférence** : Dépendre des bots Teams ou Google Meet pour capturer l'audio expose le produit aux changements de politique de Google ou Microsoft.
-   * *Mitigation* : Priorité absolue donnée à l'application mobile et desktop autonome (capable de capturer l'audio de la machine ou de la salle physique indépendamment des APIs visio).
-
----
-
-## 17. Recommended Product Brief Adjustments
-
-À l'issue de cette phase de recherche approfondie, voici les ajustements recommandés pour le Product Brief :
-
-### Recommandation 1 : Exclure formellement la biométrie vocale du MVP et du Post-MVP immédiat
-* **Current Assumption** : L'identification automatique des locuteurs par reconnaissance vocale (*voice fingerprinting*) pouvait être envisagée à terme.
-* **Evidence** : Contraintes réglementaires lourdes sur les données biométriques (Convention de Malabo, RGPD) et taux d'échec élevé en salle réverbérante.
-* **Recommended Change** : Remplacer la notion de biométrie vocale par **l'Attribution Hybride Contextuelle** (diarisation acoustique non biométrique + métadonnées calendrier + auto-présentation + validation manuelle).
-* **Impact** : Réduction majeure du risque légal et simplification de l'architecture.
-* **Confidence** : TRÈS ÉLEVÉE.
-
-### Recommandation 2 : Classifier le multi-microphones distribué (Swarm) en R&D Future
-* **Current Assumption** : Les participants pouvaient poser leurs smartphones pour former un réseau de micros distribué.
-* **Evidence** : La dérive d'horloge physique (*clock drift*) de 5 à 50 ppm produit des décalages d'échantillons et des échos destructeurs sans algorithme lourd de compensation de phase.
-* **Recommended Change** : Verrouiller le MVP sur **une source de capture principale par espace** (avec bascule de secours possible), en gardant l'invariance conceptuelle `1 MeetingSession -> N CaptureSources`.
-* **Impact** : Économie de plusieurs mois de R&D incertaine.
-* **Confidence** : TRÈS ÉLEVÉE.
-
-### Recommandation 3 : Intégrer les exigences de conformité statutaire (OHADA / Droit des Sociétés) comme pilier de valeur
-* **Current Assumption** : Les templates de documents étaient vus principalement sous l'angle de la mise en page et de l'adaptation de format.
-* **Evidence** : L'article 458 de l'AUSCGIE impose des mentions de quorum, de bureau et de signatures obligatoires sous peine de nullité juridique du PV.
-* **Recommended Change** : Positionner explicitement Reunitool comme le garant de la **conformité statutaire et légale des délibérations**.
-* **Impact** : Argument de vente décisif auprès des directions générales et secrétariats généraux.
-* **Confidence** : ÉLEVÉE.
-
----
-
-## 18. Questions Requiring Product Owner Arbitration
-
-Avant d'autoriser le passage à la rédaction du PRD avec John (`bmad-prd`), deux arbitrages stratégiques doivent être tranchés par le Product Owner :
-
-1. **Intégrations Visioconférence au MVP** :
-   * *Option 1 (Recommandée par le Recon)* : Au MVP, l'audio d'une réunion virtuelle est capturé par l'application desktop (enregistrement direct de l'audio système du PC) ou importé en post-séance, **sans développer de bot Teams/Meet/Zoom**.
-   * *Option 2* : Intégrer dès le MVP un bot de réunion via un service tiers spécialisé (ex: Recall.ai), ce qui accélère la visio mais introduit un coût variable par minute et une dépendance externe.
-2. **Périmètre du Suivi d'Actions en Séance N+1** :
-   * *Option 1 (Recommandée)* : Reunitool gère nativement le registre des actions avec simple pointage de statut (`OPEN` / `IN_PROGRESS` / `DONE` / `BLOCKED`) et report automatique à l'ordre du jour suivant, sans sous-tâches ni dépendances de type Gantt.
-   * *Option 2* : Reunitool propose un mini-gestionnaire de tâches complet avec pièces jointes d'exécution et commentaires d'avancement intra-action.
-
----
-
-## 19. Recommandation sur la Préparation au PRD (`bmad-prd`)
-
-**Avis BMAD** : **FEU VERT POUR PASSAGE AU PRD** (sous réserve de validation des deux arbitrages ci-dessus).
-
-**Justification** :
-* Les frontières du produit sont désormais immunisées contre les deux risques mortels du projet : le *Scope Creep* technologique (le mirage du swarm de micros distribués) et le piège concurrentiel (tenter de rivaliser frontalement avec Otter/Copilot sur le terrain de la transcription grand public).
-* Le positionnement de Reunitool est solide, validé par la réalité du terrain et soutenu par des différenciateurs structurels rares : intégrité des décisions (*Truth Tiering*), conformité statutaire formelle, et continuité opérationnelle inter-séances.
+Les arbitrages stratégiques sont arrêtés, les formulations juridiques et concurrentielles sont assainies, et les limites du périmètre MVP sont solidement bornées.
