@@ -1,18 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import '../../../core/models/models.dart';
 import '../../../core/repositories/meeting_repository.dart';
+import '../../../core/services/audio_capture_device.dart';
+import '../../../core/services/resilient_capture_engine.dart';
+import '../../../core/storage/local_manifest_database.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../session/screens/meeting_details_screen.dart';
+import '../../session/screens/poc1_harness_screen.dart';
 import '../../actions/screens/my_actions_screen.dart';
 import '../../legal/screens/privacy_policy_screen.dart';
 import '../../legal/screens/terms_of_service_screen.dart';
 
 class HomeOperationalScreen extends StatefulWidget {
   final MeetingRepository repository;
+  final ResilientCaptureEngine? captureEngine;
+  final LocalManifestDatabase? manifestDb;
 
   const HomeOperationalScreen({
     super.key,
     required this.repository,
+    this.captureEngine,
+    this.manifestDb,
   });
 
   @override
@@ -515,6 +524,33 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => MyActionsScreen(actions: _actions)),
               );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.mic_none_outlined, size: 20),
+            title: const Text('POC-1 : Capture Résiliente (Spike 15.1)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            onTap: () async {
+              final nav = Navigator.of(context);
+              nav.pop();
+              final db = widget.manifestDb ?? LocalManifestDatabase();
+              if (!db.isOpen) {
+                await db.init();
+              }
+              final engine = widget.captureEngine ?? ResilientCaptureEngine(
+                device: RealAudioCaptureDevice(),
+                manifestDb: db,
+                baseStorageDirectory: (await getApplicationDocumentsDirectory()).path,
+              );
+              if (mounted) {
+                nav.push(
+                  MaterialPageRoute(
+                    builder: (_) => POC1CaptureHarnessScreen(
+                      engine: engine,
+                      manifestDb: db,
+                    ),
+                  ),
+                );
+              }
             },
           ),
           const Divider(),
