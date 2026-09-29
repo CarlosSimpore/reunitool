@@ -88,5 +88,37 @@ void main() {
       expect(find.byType(SnackBar), findsOneWidget);
       expect(find.textContaining('Enregistrement de séance initialisé'), findsOneWidget);
     });
+
+    testWidgets('Ticket 4.1 UI Journey: Starts session with local capture manifest, displays capture badge, and concludes cleanly', (WidgetTester tester) async {
+      final repository = FakeMeetingRepository(simulateOfflineManifest: true);
+
+      await tester.pumpWidget(ReunitoolMobileApp(repository: repository));
+      await tester.pumpAndSettle();
+
+      // Vérification état initial
+      expect(find.text('EN PRÉPARATION'), findsOneWidget);
+      expect(find.byKey(const Key('btn_start_meeting_now')), findsOneWidget);
+
+      // Clic sur DÉMARRER MAINTENANT
+      await tester.tap(find.byKey(const Key('btn_start_meeting_now')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // Vérification état actif et badge Ticket 4.1
+      expect(find.text('SÉANCE EN COURS'), findsOneWidget);
+      expect(find.textContaining('Captation locale active • Découpage séquentiel (~60s) • Manifest scellé SHA-256 (Ticket 4.1)'), findsOneWidget);
+      expect(find.textContaining('Local Audio Manifest Recorder (Simulé - AAC/SHA-256)'), findsOneWidget);
+
+      // Clôture de la séance
+      final concludeBtnFinder = find.byKey(const Key('btn_conclude_session'));
+      await tester.ensureVisible(concludeBtnFinder);
+      await tester.tap(concludeBtnFinder);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // Vérification retour à l'état préparatoire / repos
+      expect(find.text('SÉANCE EN COURS'), findsNothing);
+      expect(find.text('DÉMARRER MAINTENANT'), findsOneWidget);
+    });
   });
 }

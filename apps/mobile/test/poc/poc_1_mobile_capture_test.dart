@@ -51,13 +51,13 @@ void main() {
         sessionId: sessionId,
         meetingId: meetingId,
         tenantId: tenantId,
-        chunkDuration: const Duration(milliseconds: 250),
+        chunkDuration: const Duration(milliseconds: 200),
       );
 
       expect(engine.isRecording, isTrue);
 
-      // Allow 2 chunk rotations (approx ~600ms)
-      await Future.delayed(const Duration(milliseconds: 650));
+      // Allow 2 chunk rotations with generous headroom against thread jitter (400ms needed, 700ms provided)
+      await Future.delayed(const Duration(milliseconds: 700));
 
       final sealedChunks = await engine.stopCapture();
 

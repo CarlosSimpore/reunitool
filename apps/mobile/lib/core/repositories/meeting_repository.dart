@@ -1,4 +1,5 @@
 import '../models/models.dart';
+import '../services/resilient_capture_engine.dart';
 
 abstract class MeetingRepository {
   Future<List<Organization>> getOrganizations();
@@ -11,4 +12,12 @@ abstract class MeetingRepository {
   Future<MeetingSession> startMeetingNow(StartMeetingCommand command);
   Future<MeetingSession?> getActiveSession(String meetingId);
   Future<MeetingSession> concludeSession(String sessionId);
+
+  // Ticket 4.1: Local Capture Manifest & Offline Recording
+  Future<List<RecordingChunk>> getSessionChunks(String sessionId);
+  Future<List<TimelineGap>> getSessionGaps(String sessionId);
+  Future<CaptureSessionMetrics?> getCaptureMetrics(String sessionId);
+  Future<RecoveryResult> recoverUnsealedSession();
+  Future<void> dispose();
 }
+

@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import '../models/contracts/media_asset.dart';
+import '../models/contracts/meeting_session.dart';
 import '../models/contracts/timeline.dart';
 
 class ActiveCaptureSession {
@@ -137,6 +139,22 @@ class LocalManifestDatabase {
         current_chunk_file_path TEXT NOT NULL,
         is_interrupted INTEGER NOT NULL DEFAULT 0,
         last_heartbeat_utc TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS meeting_sessions (
+        id TEXT PRIMARY KEY,
+        meeting_id TEXT NOT NULL,
+        tenant_id TEXT NOT NULL,
+        session_number INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        started_at_utc TEXT NOT NULL,
+        ended_at_utc TEXT,
+        idempotency_key TEXT NOT NULL,
+        capture_sources_json TEXT NOT NULL,
+        created_at_utc TEXT NOT NULL,
+        updated_at_utc TEXT NOT NULL
       )
     ''');
   }
@@ -282,6 +300,115 @@ class LocalManifestDatabase {
       'active_sessions',
       where: 'session_id = ?',
       whereArgs: [sessionId],
+    );
+  }
+
+  Future<void> saveMeetingSession(MeetingSession session) async {
+    final db = _ensureDb();
+    await db.insert(
+      'meeting_sessions',
+      {
+        'id': session.id,
+        'meeting_id': session.meetingId,
+        'tenant_id': session.tenantId,
+        'session_number': session.sessionNumber,
+        'status': session.status.toSerializedString(),
+        'started_at_utc': session.startedAt.toUtc().toIso8601String(),
+        'ended_at_utc': session.endedAt?.toUtc().toIso8601String(),
+        'idempotency_key': session.idempotencyKey,
+        'capture_sources_json': jsonEncode(session.captureSources.map((s) => s.toJson()).toList()),
+        'created_at_utc': session.createdAt.toUtc().toIso8601String(),
+        'updated_at_utc': session.updatedAt.toUtc().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<MeetingSession?> getMeetingSession(String sessionId) async {
+    final db = _ensureDb();
+    final rows = await db.query(
+      'meeting_sessions',
+      where: 'id = ?',
+      whereArgs: [sessionId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return _mapRowToMeetingSession(rows.first);
+  }
+
+  Future<MeetingSession?> getActiveMeetingSessionForMeeting(String meetingId) async {
+    final db = _ensureDb();
+    final rows = await db.query(
+      'meeting_sessions',
+      where: 'meeting_id = ? AND status = ?',
+      whereArgs: [meetingId, MeetingSessionStatus.active.toSerializedString()],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return _mapRowToMeetingSession(rows.first);
+  }
+
+  Future<MeetingSession?> getSessionByIdempotencyKey(String idempotencyKey) async {
+    final db = _ensureDb();
+    final rows = await db.query(
+      'meeting_sessions',
+      where: 'idempotency_key = ?',
+      whereArgs: [idempotencyKey],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return _mapRowToMeetingSession(rows.first);
+  }
+
+  Future<List<MeetingSession>> getMeetingSessionsForMeeting(String meetingId) async {
+    final db = _ensureDb();
+    final rows = await db.query(
+      'meeting_sessions',
+      where: 'meeting_id = ?',
+      whereArgs: [meetingId],
+      orderBy: 'session_number ASC',
+    );
+    return rows.map(_mapRowToMeetingSession).toList();
+  }
+
+  Future<void> updateMeetingSessionStatus(
+    String sessionId,
+    MeetingSessionStatus status, {
+    DateTime? endedAt,
+  }) async {
+    final db = _ensureDb();
+    final now = DateTime.now().toUtc();
+    final values = <String, dynamic>{
+      'status': status.toSerializedString(),
+      'updated_at_utc': now.toIso8601String(),
+    };
+    if (endedAt != null) {
+      values['ended_at_utc'] = endedAt.toUtc().toIso8601String();
+    }
+    await db.update(
+      'meeting_sessions',
+      values,
+      where: 'id = ?',
+      whereArgs: [sessionId],
+    );
+  }
+
+  MeetingSession _mapRowToMeetingSession(Map<String, dynamic> r) {
+    final sourcesList = (jsonDecode(r['capture_sources_json'] as String) as List<dynamic>)
+        .map((s) => CaptureSource.fromJson(s as Map<String, dynamic>))
+        .toList();
+    return MeetingSession(
+      id: r['id'] as String,
+      meetingId: r['meeting_id'] as String,
+      tenantId: r['tenant_id'] as String,
+      sessionNumber: r['session_number'] as int,
+      status: MeetingSessionStatus.fromString(r['status'] as String),
+      startedAt: DateTime.parse(r['started_at_utc'] as String),
+      endedAt: r['ended_at_utc'] != null ? DateTime.parse(r['ended_at_utc'] as String) : null,
+      captureSources: sourcesList,
+      idempotencyKey: r['idempotency_key'] as String,
+      createdAt: DateTime.parse(r['created_at_utc'] as String),
+      updatedAt: DateTime.parse(r['updated_at_utc'] as String),
     );
   }
 

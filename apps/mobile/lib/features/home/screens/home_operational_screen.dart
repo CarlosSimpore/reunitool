@@ -505,11 +505,36 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                       'Clé d\'idempotence : ${_activeSession!.idempotencyKey}',
                       style: const TextStyle(fontSize: 10, fontFamily: 'monospace', color: AppTheme.textMuted),
                     ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Note de conformité : Mode traceur client actif sans allégation d\'enregistrement matériel réel (Ticket 3.2)',
-                      style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: AppTheme.textMuted),
-                    ),
+                    if (_activeSession!.captureSources.isNotEmpty &&
+                        _activeSession!.captureSources.first.metadata['offlineFirst'] == true) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppTheme.statusGreen.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: AppTheme.statusGreen.withValues(alpha: 0.3)),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.lock_clock_outlined, size: 14, color: AppTheme.statusGreen),
+                            SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Captation locale active • Découpage séquentiel (~60s) • Manifest scellé SHA-256 (Ticket 4.1)',
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.statusGreen),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ] else ...[
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Note de conformité : Mode traceur client actif sans allégation d\'enregistrement matériel réel (Ticket 3.2)',
+                        style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: AppTheme.textMuted),
+                      ),
+                    ],
                   ],
                 ),
               ),

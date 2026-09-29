@@ -1,10 +1,35 @@
 import '../models/models.dart';
+import '../services/audio_capture_device.dart';
+import '../services/resilient_capture_engine.dart';
+import '../storage/local_manifest_database.dart';
 import 'meeting_repository.dart';
 
 class FakeMeetingRepository implements MeetingRepository {
   final bool simulateEmpty;
+  final bool simulateOfflineManifest;
+  final LocalManifestDatabase? manifestDb;
+  final AudioCaptureDevice? audioCaptureDevice;
+  final String? baseStorageDirectory;
+  final Duration chunkDuration;
 
-  FakeMeetingRepository({this.simulateEmpty = false});
+  ResilientCaptureEngine? _captureEngine;
+
+  FakeMeetingRepository({
+    this.simulateEmpty = false,
+    this.simulateOfflineManifest = false,
+    this.manifestDb,
+    this.audioCaptureDevice,
+    this.baseStorageDirectory,
+    this.chunkDuration = const Duration(seconds: 60),
+  }) {
+    if (manifestDb != null && audioCaptureDevice != null) {
+      _captureEngine = ResilientCaptureEngine(
+        device: audioCaptureDevice!,
+        manifestDb: manifestDb!,
+        baseStorageDirectory: baseStorageDirectory ?? 'build/local_audio_storage',
+      );
+    }
+  }
 
   static const List<Organization> _sampleOrgs = [
     Organization(
@@ -144,42 +169,100 @@ class FakeMeetingRepository implements MeetingRepository {
       final existingSessionId = _idempotencyIndex[command.idempotencyKey]!;
       return _sessionsById[existingSessionId]!;
     }
+    if (manifestDb != null) {
+      final existingSession = await manifestDb!.getSessionByIdempotencyKey(command.idempotencyKey);
+      if (existingSession != null) {
+        _sessionsById[existingSession.id] = existingSession;
+        _idempotencyIndex[command.idempotencyKey] = existingSession.id;
+        return existingSession;
+      }
+    }
 
     // 5. Reprise de session active : si une session est déjà active sur cette réunion, on la reprend
     if (_activeSessionByMeetingId.containsKey(command.meetingId)) {
       final activeSessionId = _activeSessionByMeetingId[command.meetingId]!;
       final activeSession = _sessionsById[activeSessionId];
       if (activeSession != null && activeSession.status == MeetingSessionStatus.active) {
-        // Enregistrer la nouvelle clé d'idempotence pointant vers cette même session
+        _idempotencyIndex[command.idempotencyKey] = activeSession.id;
+        return activeSession;
+      }
+    }
+    if (manifestDb != null) {
+      final activeSession = await manifestDb!.getActiveMeetingSessionForMeeting(command.meetingId);
+      if (activeSession != null) {
+        _sessionsById[activeSession.id] = activeSession;
+        _activeSessionByMeetingId[command.meetingId] = activeSession.id;
         _idempotencyIndex[command.idempotencyKey] = activeSession.id;
         return activeSession;
       }
     }
 
-    // 6. Création d'une nouvelle MeetingSession tracer sur adaptateur Mock
+    // 6. Initialisation de la session et démarrage de la captation
     _sessionSequence++;
     final sessionId = command.clientSessionId ?? 'sess-tracer-$_sessionSequence';
     final now = command.startedAt ?? DateTime.now().toUtc();
 
-    final captureSource = CaptureSource(
-      id: 'src-tracer-$_sessionSequence',
-      sessionId: sessionId,
-      type: command.sourceType,
-      name: 'Microphone Mobile (Tracer Client Mock)',
-      isPrimary: true,
-      isMock: true,
-      adapterDescriptor: 'Adaptateur Traceur Client (Mock/Fake - Sans captation physique)',
-      metadata: const {
-        'simulated': true,
-        'claimRealRecording': false,
-        'channelCount': 1,
-        'sampleRateHz': 16000,
-      },
-    );
+    CaptureSource captureSource;
+    if (_captureEngine != null) {
+      await _captureEngine!.startCapture(
+        sessionId: sessionId,
+        meetingId: command.meetingId,
+        tenantId: command.tenantId,
+        chunkDuration: chunkDuration,
+      );
 
-    final existingSessionCount = _sessionsById.values
+      final isSimulated = audioCaptureDevice is SimulatedAudioDevice;
+      captureSource = CaptureSource(
+        id: 'src-local-$sessionId',
+        sessionId: sessionId,
+        type: command.sourceType,
+        name: isSimulated
+            ? 'Microphone Mobile Simulé (POC-1 Engine)'
+            : 'Microphone Mobile Local',
+        isPrimary: true,
+        isMock: isSimulated,
+        adapterDescriptor: isSimulated
+            ? 'Local Audio Manifest Recorder (Simulé - AAC/SHA-256)'
+            : 'Local Audio Manifest Recorder (Physique - AAC/SHA-256)',
+        metadata: {
+          'offlineFirst': true,
+          'chunkDurationSec': chunkDuration.inSeconds,
+          'storageDirectory': '${baseStorageDirectory ?? 'build/local_audio_storage'}/$sessionId',
+          'claimRealRecording': !isSimulated,
+        },
+      );
+    } else {
+      captureSource = CaptureSource(
+        id: 'src-tracer-$_sessionSequence',
+        sessionId: sessionId,
+        type: command.sourceType,
+        name: simulateOfflineManifest
+            ? 'Microphone Mobile Simulé (POC-1 Engine)'
+            : 'Microphone Mobile (Tracer Client Mock)',
+        isPrimary: true,
+        isMock: true,
+        adapterDescriptor: simulateOfflineManifest
+            ? 'Local Audio Manifest Recorder (Simulé - AAC/SHA-256)'
+            : 'Adaptateur Traceur Client (Mock/Fake - Sans captation physique)',
+        metadata: {
+          'simulated': true,
+          'claimRealRecording': false,
+          'channelCount': 1,
+          'sampleRateHz': 16000,
+          if (simulateOfflineManifest) 'offlineFirst': true,
+        },
+      );
+    }
+
+    int existingSessionCount = _sessionsById.values
         .where((s) => s.meetingId == command.meetingId)
         .length;
+    if (manifestDb != null) {
+      final dbSessions = await manifestDb!.getMeetingSessionsForMeeting(command.meetingId);
+      if (dbSessions.length > existingSessionCount) {
+        existingSessionCount = dbSessions.length;
+      }
+    }
 
     final session = MeetingSession(
       id: sessionId,
@@ -195,10 +278,14 @@ class FakeMeetingRepository implements MeetingRepository {
       updatedAt: now,
     );
 
-    // Enregistrement atomique
+    // Enregistrement en mémoire et en base locale SQLite (append-only)
     _sessionsById[sessionId] = session;
     _idempotencyIndex[command.idempotencyKey] = sessionId;
     _activeSessionByMeetingId[command.meetingId] = sessionId;
+
+    if (manifestDb != null) {
+      await manifestDb!.saveMeetingSession(session);
+    }
 
     // Mise à jour du statut de la réunion vers inProgress
     final meeting = orgMeetings[meetingIndex];
@@ -219,19 +306,35 @@ class FakeMeetingRepository implements MeetingRepository {
   @override
   Future<MeetingSession?> getActiveSession(String meetingId) async {
     final sessionId = _activeSessionByMeetingId[meetingId];
-    if (sessionId == null) return null;
-    final session = _sessionsById[sessionId];
-    if (session != null && session.status == MeetingSessionStatus.active) {
-      return session;
+    if (sessionId != null) {
+      final session = _sessionsById[sessionId];
+      if (session != null && session.status == MeetingSessionStatus.active) {
+        return session;
+      }
+    }
+    if (manifestDb != null) {
+      final dbSession = await manifestDb!.getActiveMeetingSessionForMeeting(meetingId);
+      if (dbSession != null) {
+        _sessionsById[dbSession.id] = dbSession;
+        _activeSessionByMeetingId[meetingId] = dbSession.id;
+        return dbSession;
+      }
     }
     return null;
   }
 
   @override
   Future<MeetingSession> concludeSession(String sessionId) async {
-    final session = _sessionsById[sessionId];
+    MeetingSession? session = _sessionsById[sessionId];
+    if (session == null && manifestDb != null) {
+      session = await manifestDb!.getMeetingSession(sessionId);
+    }
     if (session == null) {
       throw ArgumentError('Session introuvable: $sessionId');
+    }
+
+    if (_captureEngine != null && _captureEngine!.isRecording) {
+      await _captureEngine!.stopCapture();
     }
 
     final now = DateTime.now().toUtc();
@@ -241,14 +344,25 @@ class FakeMeetingRepository implements MeetingRepository {
       updatedAt: now,
     );
 
+    final targetMeetingId = session.meetingId;
+    final targetTenantId = session.tenantId;
+
     _sessionsById[sessionId] = concluded;
-    if (_activeSessionByMeetingId[session.meetingId] == sessionId) {
-      _activeSessionByMeetingId.remove(session.meetingId);
+    if (_activeSessionByMeetingId[targetMeetingId] == sessionId) {
+      _activeSessionByMeetingId.remove(targetMeetingId);
+    }
+
+    if (manifestDb != null) {
+      await manifestDb!.updateMeetingSessionStatus(
+        sessionId,
+        MeetingSessionStatus.concluded,
+        endedAt: now,
+      );
     }
 
     // Mettre à jour la réunion si plus aucune session active
-    final orgMeetings = _meetingsByOrg[session.tenantId] ?? [];
-    final meetingIndex = orgMeetings.indexWhere((m) => m.id == session.meetingId);
+    final orgMeetings = _meetingsByOrg[targetTenantId] ?? [];
+    final meetingIndex = orgMeetings.indexWhere((m) => m.id == targetMeetingId);
     if (meetingIndex != -1) {
       final meeting = orgMeetings[meetingIndex];
       orgMeetings[meetingIndex] = Meeting(
@@ -265,4 +379,51 @@ class FakeMeetingRepository implements MeetingRepository {
 
     return concluded;
   }
+
+  @override
+  Future<List<RecordingChunk>> getSessionChunks(String sessionId) async {
+    if (manifestDb != null) {
+      return await manifestDb!.getChunksForSession(sessionId);
+    }
+    return [];
+  }
+
+  @override
+  Future<List<TimelineGap>> getSessionGaps(String sessionId) async {
+    if (manifestDb != null) {
+      return await manifestDb!.getGapsForSession(sessionId);
+    }
+    return [];
+  }
+
+  @override
+  Future<CaptureSessionMetrics?> getCaptureMetrics(String sessionId) async {
+    if (_captureEngine != null) {
+      return await _captureEngine!.getMetrics(sessionId);
+    }
+    return null;
+  }
+
+  @override
+  Future<RecoveryResult> recoverUnsealedSession() async {
+    if (_captureEngine != null) {
+      final recovery = await _captureEngine!.recoverUnsealedSessionOnStartup();
+      return recovery;
+    }
+    return const RecoveryResult(
+      sessionRecovered: false,
+      message: 'No capture engine configured.',
+    );
+  }
+
+  @override
+  Future<void> dispose() async {
+    if (_captureEngine != null) {
+      await _captureEngine!.dispose();
+    }
+    if (manifestDb != null) {
+      await manifestDb!.close();
+    }
+  }
 }
+

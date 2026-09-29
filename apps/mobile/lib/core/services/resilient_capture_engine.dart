@@ -69,6 +69,8 @@ class ResilientCaptureEngine {
   DateTime? _interruptionStartTime;
   GapReason? _currentInterruptionReason;
   Duration _chunkDuration = const Duration(seconds: 60);
+  bool _isRotating = false;
+  bool _isStopping = false;
 
   ResilientCaptureEngine({
     required this.device,
@@ -96,6 +98,8 @@ class ResilientCaptureEngine {
       throw StateError('Audio recording permission denied.');
     }
 
+    _isStopping = false;
+    _isRotating = false;
     _chunkDuration = chunkDuration;
     _sessionStartTime = DateTime.now();
     _chunkStartTime = _sessionStartTime;
@@ -130,7 +134,7 @@ class ResilientCaptureEngine {
   void _scheduleChunkRotation() {
     _chunkRotationTimer?.cancel();
     _chunkRotationTimer = Timer(_chunkDuration, () async {
-      if (_activeSession != null && !_activeSession!.isInterrupted) {
+      if (_activeSession != null && !_activeSession!.isInterrupted && !_isStopping) {
         await _sealCurrentChunkAndRotate();
       }
     });
@@ -139,7 +143,7 @@ class ResilientCaptureEngine {
   void _startHeartbeat() {
     _heartbeatTimer?.cancel();
     _heartbeatTimer = Timer.periodic(const Duration(seconds: 2), (timer) async {
-      if (_activeSession != null) {
+      if (_activeSession != null && manifestDb.isOpen && !_isStopping) {
         _activeSession = _activeSession!.copyWith(
           lastHeartbeatUtc: DateTime.now(),
         );
@@ -151,65 +155,80 @@ class ResilientCaptureEngine {
   /// Seals the in-flight chunk, writes its SHA-256 into local SQLite manifest,
   /// and starts the subsequent chunk seamlessly.
   Future<RecordingChunk?> _sealCurrentChunkAndRotate() async {
-    if (_activeSession == null) return null;
+    if (_activeSession == null || _isStopping || _isRotating || !manifestDb.isOpen) return null;
+    _isRotating = true;
+    try {
+      final session = _activeSession;
+      if (session == null || _isStopping || !manifestDb.isOpen) return null;
 
-    final currentChunkIndex = _activeSession!.currentChunkIndex;
-    final chunkFilePath = _activeSession!.currentChunkFilePath;
-    final startMs = _sessionElapsedMsAtChunkStart;
+      final currentChunkIndex = session.currentChunkIndex;
+      final chunkFilePath = session.currentChunkFilePath;
+      final startMs = _sessionElapsedMsAtChunkStart;
 
-    // Stop device to finalize current audio file container
-    await device.stop();
+      // Stop device to finalize current audio file container
+      await device.stop();
 
-    final now = DateTime.now();
-    final elapsedInThisChunkMs = now.difference(_chunkStartTime!).inMilliseconds;
-    final endMs = startMs + elapsedInThisChunkMs;
-    final chunkDurationMs = elapsedInThisChunkMs;
+      if (_isStopping || _activeSession == null || !manifestDb.isOpen) return null;
 
-    final file = File(chunkFilePath);
-    if (!await file.exists()) {
-      // In case no audio was written
-      await file.writeAsBytes([], flush: true);
+      final now = DateTime.now();
+      final elapsedInThisChunkMs = _chunkStartTime != null
+          ? now.difference(_chunkStartTime!).inMilliseconds
+          : 0;
+      final endMs = startMs + elapsedInThisChunkMs;
+      final chunkDurationMs = elapsedInThisChunkMs;
+
+      final file = File(chunkFilePath);
+      if (!await file.exists()) {
+        // In case no audio was written
+        await file.writeAsBytes([], flush: true);
+      }
+
+      final bytes = await file.readAsBytes();
+      final hashStr = sha256.convert(bytes).toString();
+
+      final sealedChunk = RecordingChunk(
+        sessionId: session.sessionId,
+        chunkIndex: currentChunkIndex,
+        sessionStartMs: startMs,
+        sessionEndMs: endMs,
+        durationMs: chunkDurationMs,
+        byteLength: bytes.length,
+        sha256: hashStr,
+        sealedAtUtc: now.toUtc(),
+        localFilePath: chunkFilePath,
+      );
+
+      await manifestDb.insertChunk(sealedChunk, syncStatus: 'RECORDED');
+
+      if (_isStopping || _activeSession == null || !manifestDb.isOpen) return sealedChunk;
+
+      // Setup next chunk
+      final nextIndex = currentChunkIndex + 1;
+      final sessionDir = Directory('$baseStorageDirectory/${session.sessionId}');
+      final nextChunkPath = '${sessionDir.path}/${session.sessionId}_chunk_$nextIndex.m4a';
+
+      _chunkStartTime = DateTime.now();
+      _sessionElapsedMsAtChunkStart = endMs;
+
+      _activeSession = _activeSession!.copyWith(
+        currentChunkIndex: nextIndex,
+        currentChunkStartMs: endMs,
+        currentChunkFilePath: nextChunkPath,
+        lastHeartbeatUtc: DateTime.now(),
+      );
+
+      await manifestDb.saveActiveSession(_activeSession!);
+
+      if (!_isStopping) {
+        // Start recording into next chunk file
+        await device.start(path: nextChunkPath);
+        _scheduleChunkRotation();
+      }
+
+      return sealedChunk;
+    } finally {
+      _isRotating = false;
     }
-
-    final bytes = await file.readAsBytes();
-    final hashStr = sha256.convert(bytes).toString();
-
-    final sealedChunk = RecordingChunk(
-      sessionId: _activeSession!.sessionId,
-      chunkIndex: currentChunkIndex,
-      sessionStartMs: startMs,
-      sessionEndMs: endMs,
-      durationMs: chunkDurationMs,
-      byteLength: bytes.length,
-      sha256: hashStr,
-      sealedAtUtc: now.toUtc(),
-      localFilePath: chunkFilePath,
-    );
-
-    await manifestDb.insertChunk(sealedChunk, syncStatus: 'RECORDED');
-
-    // Setup next chunk
-    final nextIndex = currentChunkIndex + 1;
-    final sessionDir = Directory('$baseStorageDirectory/${_activeSession!.sessionId}');
-    final nextChunkPath = '${sessionDir.path}/${_activeSession!.sessionId}_chunk_$nextIndex.m4a';
-
-    _chunkStartTime = DateTime.now();
-    _sessionElapsedMsAtChunkStart = endMs;
-
-    _activeSession = _activeSession!.copyWith(
-      currentChunkIndex: nextIndex,
-      currentChunkStartMs: endMs,
-      currentChunkFilePath: nextChunkPath,
-      lastHeartbeatUtc: DateTime.now(),
-    );
-
-    await manifestDb.saveActiveSession(_activeSession!);
-
-    // Start recording into next chunk file
-    await device.start(path: nextChunkPath);
-    _scheduleChunkRotation();
-
-    return sealedChunk;
   }
 
   /// Handles sudden audio focus loss (incoming telephone call, alarm, OS priority).
@@ -311,12 +330,17 @@ class ResilientCaptureEngine {
 
   /// Stops the capture session, seals the final chunk, and releases active session.
   Future<List<RecordingChunk>> stopCapture() async {
-    if (_activeSession == null) return [];
+    if (_activeSession == null || _isStopping) return [];
+    _isStopping = true;
 
     _chunkRotationTimer?.cancel();
     _heartbeatTimer?.cancel();
 
-    if (!_activeSession!.isInterrupted) {
+    while (_isRotating) {
+      await Future.delayed(const Duration(milliseconds: 10));
+    }
+
+    if (_activeSession != null && !_activeSession!.isInterrupted) {
       final currentChunkIndex = _activeSession!.currentChunkIndex;
       final chunkFilePath = _activeSession!.currentChunkFilePath;
       final startMs = _sessionElapsedMsAtChunkStart;
@@ -324,7 +348,9 @@ class ResilientCaptureEngine {
       await device.stop();
 
       final now = DateTime.now();
-      final elapsedInThisChunkMs = now.difference(_chunkStartTime!).inMilliseconds;
+      final elapsedInThisChunkMs = _chunkStartTime != null
+          ? now.difference(_chunkStartTime!).inMilliseconds
+          : 0;
       final endMs = startMs + elapsedInThisChunkMs;
 
       final file = File(chunkFilePath);
@@ -343,15 +369,24 @@ class ResilientCaptureEngine {
           sealedAtUtc: now.toUtc(),
           localFilePath: chunkFilePath,
         );
-        await manifestDb.insertChunk(finalChunk, syncStatus: 'RECORDED');
+        if (manifestDb.isOpen) {
+          await manifestDb.insertChunk(finalChunk, syncStatus: 'RECORDED');
+        }
       }
     }
 
-    final sessionId = _activeSession!.sessionId;
-    await manifestDb.clearActiveSession(sessionId);
-    _activeSession = null;
+    if (_activeSession != null) {
+      final sessionId = _activeSession!.sessionId;
+      if (manifestDb.isOpen) {
+        await manifestDb.clearActiveSession(sessionId);
+      }
+      _activeSession = null;
+      if (manifestDb.isOpen) {
+        return await manifestDb.getChunksForSession(sessionId);
+      }
+    }
 
-    return await manifestDb.getChunksForSession(sessionId);
+    return [];
   }
 
   /// Inspects local manifest for unsealed or interrupted sessions after an abnormal app termination.
@@ -442,6 +477,7 @@ class ResilientCaptureEngine {
   }
 
   Future<void> dispose() async {
+    _isStopping = true;
     _chunkRotationTimer?.cancel();
     _heartbeatTimer?.cancel();
     await device.dispose();
