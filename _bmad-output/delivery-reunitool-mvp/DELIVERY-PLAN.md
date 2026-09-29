@@ -240,3 +240,18 @@ Only decisions that change MVP, UX, cost, security, architecture, or schedule re
 - AI non-authoritative, deterministic documents, offline guarantee, and peripheral n8n: PASS by explicit contracts and gates.
 
 Implementation readiness verdict: **READY WITH GATES** for the M0 pull only. R1 and later stories become READY individually under the Definition of Ready; any production story marked `requires_poc` remains NOT READY until its gate is accepted. This document does not authorize implementation to start automatically.
+
+## 23. GitHub Coordination Mirror — Initial Pull
+
+The BMAD repo-store tree remains the specification and dependency source of truth. GitHub issues are a small execution mirror, created only for the first assigned pull and the three explicit POC gates. All six are open/planned, not started; an assignee is a proposed lead, not permanent code ownership. Do not open all 95 issues or put six items simultaneously in progress.
+
+| BMAD ticket | GitHub issue | Initial assignee | Pull condition |
+|---|---|---|---|
+| 1.1 workspace pins | [#1](https://github.com/Louiscarlos2508/reunitool/issues/1) | Carlos / DEV-A | J1 |
+| 1.12 Flutter shell | [#2](https://github.com/Louiscarlos2508/reunitool/issues/2) | Steve / DEV-B | 1.1 reviewed |
+| 1.13 React shell | [#3](https://github.com/Louiscarlos2508/reunitool/issues/3) | Jonas / DEV-C | 1.1 reviewed |
+| 15.1 POC-1 capture | [#4](https://github.com/Louiscarlos2508/reunitool/issues/4) | Steve / DEV-B | 1.2 and 1.12 accepted; then replaces #2 in WIP |
+| 15.2 POC-2 documents | [#5](https://github.com/Louiscarlos2508/reunitool/issues/5) | Jonas / DEV-C | 1.16 accepted; then replaces #3 in WIP |
+| 15.3 POC-3 extraction | [#6](https://github.com/Louiscarlos2508/reunitool/issues/6) | Carlos / DEV-A | 1.16 and consented evaluation corpus ready; then replaces #1 in WIP |
+
+Later GitHub issues are published at the pull/Ready boundary, with the BMAD reference and blocking predecessors, then assigned to the developer actually taking them. This preserves rotation and avoids a misleading mass-assignment of the full backlog.
