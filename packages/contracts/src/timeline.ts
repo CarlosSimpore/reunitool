@@ -11,6 +11,10 @@ export interface TimeRange {
 export type GapReason =
   | "OS_INTERRUPTION"
   | "CALL_INCOMING"
+  | "AUDIO_FOCUS_LOSS"
+  | "SCREEN_LOCK_OEM_SLEEP"
+  | "PERMISSION_REVOKED"
+  | "PRIORITY_ALARM"
   | "NETWORK_OFFLINE"
   | "APP_CRASH_RECOVERY"
   | "MANUAL_PAUSE";

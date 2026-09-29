@@ -72,15 +72,33 @@ class ResilientCaptureEngine {
   bool _isRotating = false;
   bool _isStopping = false;
 
+  StreamSubscription<AudioInterruptionEvent>? _deviceInterruptionSubscription;
+  final StreamController<bool> _interruptionStateController =
+      StreamController<bool>.broadcast();
+
   ResilientCaptureEngine({
     required this.device,
     required this.manifestDb,
     required this.baseStorageDirectory,
-  });
+  }) {
+    _deviceInterruptionSubscription =
+        device.onInterruption.listen(_onDeviceInterruptionEvent);
+  }
+
+  Future<void> _onDeviceInterruptionEvent(AudioInterruptionEvent event) async {
+    if (_activeSession == null || _isStopping) return;
+    if (!event.isResumed) {
+      await handleInterruptionStart(event.reason);
+    } else {
+      await handleInterruptionResume();
+    }
+  }
 
   ActiveCaptureSession? get activeSession => _activeSession;
   bool get isRecording => _activeSession != null && !_activeSession!.isInterrupted;
   bool get isInterrupted => _activeSession?.isInterrupted ?? false;
+  GapReason? get currentInterruptionReason => _currentInterruptionReason;
+  Stream<bool> get onInterruptionChanged => _interruptionStateController.stream;
 
   /// Starts a resilient capture session with periodic chunking.
   Future<void> startCapture({
@@ -276,6 +294,7 @@ class ResilientCaptureEngine {
       lastHeartbeatUtc: now,
     );
     await manifestDb.saveActiveSession(_activeSession!);
+    _interruptionStateController.add(true);
 
     return sealedChunk;
   }
@@ -284,6 +303,12 @@ class ResilientCaptureEngine {
   /// Logs an explicit TimelineGap to ensure audio timeline consistency.
   Future<TimelineGap?> handleInterruptionResume() async {
     if (_activeSession == null || !_activeSession!.isInterrupted) return null;
+
+    final hasPerm = await device.hasPermission();
+    if (!hasPerm) {
+      // Permission micro non accordée ou révoquée : l'interruption persiste
+      return null;
+    }
 
     final now = DateTime.now();
     final gapDurationMs = _interruptionStartTime != null
@@ -294,7 +319,7 @@ class ResilientCaptureEngine {
     final gapEndMs = gapStartMs + gapDurationMs;
 
     final gap = TimelineGap(
-      id: '${_activeSession!.sessionId}_gap_${DateTime.now().millisecondsSinceEpoch}',
+      id: '${_activeSession!.sessionId}_gap_${now.millisecondsSinceEpoch}',
       sessionId: _activeSession!.sessionId,
       startMs: gapStartMs,
       endMs: gapEndMs,
@@ -324,6 +349,7 @@ class ResilientCaptureEngine {
 
     _interruptionStartTime = null;
     _currentInterruptionReason = null;
+    _interruptionStateController.add(false);
 
     return gap;
   }
@@ -338,6 +364,31 @@ class ResilientCaptureEngine {
 
     while (_isRotating) {
       await Future.delayed(const Duration(milliseconds: 10));
+    }
+
+    if (_activeSession != null && _activeSession!.isInterrupted) {
+      final now = DateTime.now();
+      final gapDurationMs = _interruptionStartTime != null
+          ? now.difference(_interruptionStartTime!).inMilliseconds
+          : 0;
+      final gapStartMs = _sessionElapsedMsAtChunkStart;
+      final gapEndMs = gapStartMs + gapDurationMs;
+
+      final gap = TimelineGap(
+        id: '${_activeSession!.sessionId}_gap_${now.millisecondsSinceEpoch}',
+        sessionId: _activeSession!.sessionId,
+        startMs: gapStartMs,
+        endMs: gapEndMs,
+        reason: _currentInterruptionReason ?? GapReason.osInterruption,
+        observedAtUtc: now.toUtc(),
+      );
+
+      if (manifestDb.isOpen) {
+        await manifestDb.insertTimelineGap(gap);
+      }
+      _interruptionStartTime = null;
+      _currentInterruptionReason = null;
+      _interruptionStateController.add(false);
     }
 
     if (_activeSession != null && !_activeSession!.isInterrupted) {
@@ -480,6 +531,8 @@ class ResilientCaptureEngine {
     _isStopping = true;
     _chunkRotationTimer?.cancel();
     _heartbeatTimer?.cancel();
+    await _deviceInterruptionSubscription?.cancel();
+    await _interruptionStateController.close();
     await device.dispose();
   }
 }

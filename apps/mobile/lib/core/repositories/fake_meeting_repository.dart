@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../models/models.dart';
 import '../services/audio_capture_device.dart';
 import '../services/resilient_capture_engine.dart';
@@ -13,6 +14,10 @@ class FakeMeetingRepository implements MeetingRepository {
   final Duration chunkDuration;
 
   ResilientCaptureEngine? _captureEngine;
+  bool _mockIsInterrupted = false;
+  GapReason? _mockInterruptionReason;
+  final List<TimelineGap> _mockGaps = [];
+  final StreamController<bool> _mockInterruptionController = StreamController<bool>.broadcast();
 
   FakeMeetingRepository({
     this.simulateEmpty = false,
@@ -333,7 +338,7 @@ class FakeMeetingRepository implements MeetingRepository {
       throw ArgumentError('Session introuvable: $sessionId');
     }
 
-    if (_captureEngine != null && _captureEngine!.isRecording) {
+    if (_captureEngine != null && _captureEngine!.activeSession != null) {
       await _captureEngine!.stopCapture();
     }
 
@@ -393,7 +398,7 @@ class FakeMeetingRepository implements MeetingRepository {
     if (manifestDb != null) {
       return await manifestDb!.getGapsForSession(sessionId);
     }
-    return [];
+    return List.unmodifiable(_mockGaps);
   }
 
   @override
@@ -416,8 +421,53 @@ class FakeMeetingRepository implements MeetingRepository {
     );
   }
 
+  // Ticket 4.2: Background and interruption gaps
+  @override
+  bool get isCaptureInterrupted => _captureEngine?.isInterrupted ?? _mockIsInterrupted;
+
+  @override
+  GapReason? get currentInterruptionReason =>
+      _captureEngine?.currentInterruptionReason ?? _mockInterruptionReason;
+
+  @override
+  Stream<bool>? get onInterruptionChanged =>
+      _captureEngine?.onInterruptionChanged ?? _mockInterruptionController.stream;
+
+  @override
+  Future<RecordingChunk?> simulateInterruption(GapReason reason) async {
+    if (_captureEngine != null) {
+      return await _captureEngine!.handleInterruptionStart(reason);
+    }
+    _mockIsInterrupted = true;
+    _mockInterruptionReason = reason;
+    _mockInterruptionController.add(true);
+    return null;
+  }
+
+  @override
+  Future<TimelineGap?> resumeAfterInterruption() async {
+    if (_captureEngine != null) {
+      return await _captureEngine!.handleInterruptionResume();
+    }
+    if (!_mockIsInterrupted) return null;
+    final gap = TimelineGap(
+      id: 'mock-gap-${_mockGaps.length + 1}',
+      sessionId: _sessionsById.values.isNotEmpty ? _sessionsById.values.last.id : 'mock-sess',
+      startMs: _mockGaps.length * 5000,
+      endMs: _mockGaps.length * 5000 + 3500,
+      reason: _mockInterruptionReason ?? GapReason.osInterruption,
+      observedAtUtc: DateTime.now().toUtc(),
+    );
+    _mockGaps.add(gap);
+    _mockIsInterrupted = false;
+    _mockInterruptionReason = null;
+    _mockInterruptionController.add(false);
+    return gap;
+  }
+
   @override
   Future<void> dispose() async {
+    await _mockInterruptionController.close();
     if (_captureEngine != null) {
       await _captureEngine!.dispose();
     }

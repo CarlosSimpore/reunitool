@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../../core/models/models.dart';
@@ -37,10 +38,52 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
   bool _isLoading = true;
   String? _currentSessionIdempotencyKey;
 
+  // Ticket 4.2: Background & interruption gaps tracking
+  StreamSubscription<bool>? _interruptionSub;
+  List<TimelineGap> _sessionGaps = [];
+  bool _isInterrupted = false;
+  GapReason? _currentInterruptionReason;
+
   @override
   void initState() {
     super.initState();
+    _subscribeToInterruptionEvents();
     _loadData();
+  }
+
+  void _subscribeToInterruptionEvents() {
+    _interruptionSub = widget.repository.onInterruptionChanged?.listen((isInterrupted) {
+      _loadGapsAndInterruptionState();
+    });
+  }
+
+  @override
+  void dispose() {
+    _interruptionSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadGapsAndInterruptionState() async {
+    if (_activeSession != null) {
+      try {
+        final gaps = await widget.repository.getSessionGaps(_activeSession!.id);
+        if (mounted) {
+          setState(() {
+            _sessionGaps = gaps;
+            _isInterrupted = widget.repository.isCaptureInterrupted;
+            _currentInterruptionReason = widget.repository.currentInterruptionReason;
+          });
+        }
+      } catch (_) {}
+    } else {
+      if (mounted) {
+        setState(() {
+          _sessionGaps = [];
+          _isInterrupted = false;
+          _currentInterruptionReason = null;
+        });
+      }
+    }
   }
 
   Future<void> _loadData() async {
@@ -51,10 +94,14 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
       Meeting? today;
       MeetingSession? activeSession;
       List<ActionItem> actions = [];
+      List<TimelineGap> gaps = [];
       if (active != null) {
         today = await widget.repository.getTodayMeeting(active.id);
         if (today != null) {
           activeSession = await widget.repository.getActiveSession(today.id);
+          if (activeSession != null) {
+            gaps = await widget.repository.getSessionGaps(activeSession.id);
+          }
         }
         actions = await widget.repository.getMyActions();
       }
@@ -65,6 +112,9 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
           _todayMeeting = today;
           _activeSession = activeSession;
           _actions = actions;
+          _sessionGaps = gaps;
+          _isInterrupted = widget.repository.isCaptureInterrupted;
+          _currentInterruptionReason = widget.repository.currentInterruptionReason;
           _isLoading = false;
         });
       }
@@ -109,6 +159,8 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
             _todayMeeting = updatedMeeting;
           }
         });
+        await _loadGapsAndInterruptionState();
+        if (!mounted) return;
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -156,6 +208,9 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
         setState(() {
           _activeSession = null;
           _currentSessionIdempotencyKey = null;
+          _sessionGaps = [];
+          _isInterrupted = false;
+          _currentInterruptionReason = null;
           if (updatedMeeting != null) {
             _todayMeeting = updatedMeeting;
           }
@@ -183,6 +238,90 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
           ),
         );
       }
+    }
+  }
+
+  Future<void> _onResumeAfterInterruption() async {
+    try {
+      final gap = await widget.repository.resumeAfterInterruption();
+      await _loadGapsAndInterruptionState();
+      if (mounted && gap != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Captation reprise avec succès. Coupure archivée (${gap.durationMs}ms - ${_getReasonLabel(gap.reason)}).',
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+            backgroundColor: AppTheme.primaryNavy,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur lors de la reprise : $e'),
+            backgroundColor: AppTheme.statusRed,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _onSimulateInterruption(GapReason reason) async {
+    try {
+      await widget.repository.simulateInterruption(reason);
+      await _loadGapsAndInterruptionState();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Interruption simulée déclenchée : ${_getReasonLabel(reason)}',
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+            backgroundColor: AppTheme.statusAmber,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur simulation : $e'),
+            backgroundColor: AppTheme.statusRed,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+    }
+  }
+
+  String _getReasonLabel(GapReason? reason) {
+    switch (reason) {
+      case GapReason.callIncoming:
+        return 'Appel entrant (CALL_INCOMING)';
+      case GapReason.audioFocusLoss:
+        return 'Perte focus audio (AUDIO_FOCUS_LOSS)';
+      case GapReason.screenLockOemSleep:
+        return 'Veille OEM / Verrouillage (SCREEN_LOCK_OEM_SLEEP)';
+      case GapReason.permissionRevoked:
+        return 'Permission révoquée (PERMISSION_REVOKED)';
+      case GapReason.priorityAlarm:
+        return 'Alarme prioritaire (PRIORITY_ALARM)';
+      case GapReason.appCrashRecovery:
+        return 'Reprise sur incident (APP_CRASH_RECOVERY)';
+      case GapReason.networkOffline:
+        return 'Hors-ligne (NETWORK_OFFLINE)';
+      case GapReason.osInterruption:
+      default:
+        return 'Interruption système (OS_INTERRUPTION)';
     }
   }
 
@@ -396,30 +535,58 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
             Row(
               children: [
                 if (isSessionActive)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppTheme.statusGreen.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: AppTheme.statusGreen.withValues(alpha: 0.35)),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.fiber_manual_record, color: AppTheme.statusGreen, size: 10),
-                        SizedBox(width: 6),
-                        Text(
-                          'SÉANCE EN COURS',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.statusGreen,
-                            letterSpacing: 0.5,
+                  if (_isInterrupted)
+                    Container(
+                      key: const Key('badge_session_interrupted'),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppTheme.statusAmber.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: AppTheme.statusAmber.withValues(alpha: 0.4)),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.pause_circle_outline, color: AppTheme.statusAmber, size: 10),
+                          SizedBox(width: 6),
+                          Text(
+                            'INTERRUPTION DÉTECTÉE',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.statusAmber,
+                              letterSpacing: 0.5,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  )
+                        ],
+                      ),
+                    )
+                  else
+                    Container(
+                      key: const Key('badge_session_active'),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppTheme.statusGreen.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: AppTheme.statusGreen.withValues(alpha: 0.35)),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.fiber_manual_record, color: AppTheme.statusGreen, size: 10),
+                          SizedBox(width: 6),
+                          Text(
+                            'SÉANCE EN COURS',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.statusGreen,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
                 else
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -481,18 +648,53 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.radio_button_checked, size: 16, color: AppTheme.statusGreen),
+                        Icon(
+                          _isInterrupted ? Icons.pause_circle_outline : Icons.radio_button_checked,
+                          size: 16,
+                          color: _isInterrupted ? AppTheme.statusAmber : AppTheme.statusGreen,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'STATUT OFFICIEL : SÉANCE ACTIVE (${_activeSession!.id})',
-                            style: const TextStyle(
+                            _isInterrupted
+                                ? 'STATUT OFFICIEL : EN PAUSE / INTERRUPTION (${_activeSession!.id})'
+                                : 'STATUT OFFICIEL : SÉANCE ACTIVE (${_activeSession!.id})',
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
-                              color: AppTheme.primaryNavy,
+                              color: _isInterrupted ? AppTheme.statusAmber : AppTheme.primaryNavy,
                             ),
                           ),
                         ),
+                        if (!_isInterrupted)
+                          PopupMenuButton<GapReason>(
+                            key: const Key('btn_simulate_interruption_menu'),
+                            tooltip: 'Simuler une coupure système',
+                            icon: const Icon(Icons.flash_on_outlined, size: 16, color: AppTheme.textSecondary),
+                            onSelected: _onSimulateInterruption,
+                            itemBuilder: (context) => const [
+                              PopupMenuItem(
+                                value: GapReason.callIncoming,
+                                child: Text('Appel téléphonique entrant', style: TextStyle(fontSize: 12)),
+                              ),
+                              PopupMenuItem(
+                                value: GapReason.audioFocusLoss,
+                                child: Text('Perte de focus audio', style: TextStyle(fontSize: 12)),
+                              ),
+                              PopupMenuItem(
+                                value: GapReason.screenLockOemSleep,
+                                child: Text('Verrouillage écran / Veille OEM', style: TextStyle(fontSize: 12)),
+                              ),
+                              PopupMenuItem(
+                                value: GapReason.permissionRevoked,
+                                child: Text('Révocation permission micro', style: TextStyle(fontSize: 12)),
+                              ),
+                              PopupMenuItem(
+                                value: GapReason.priorityAlarm,
+                                child: Text('Alarme prioritaire', style: TextStyle(fontSize: 12)),
+                              ),
+                            ],
+                          ),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -505,6 +707,87 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                       'Clé d\'idempotence : ${_activeSession!.idempotencyKey}',
                       style: const TextStyle(fontSize: 10, fontFamily: 'monospace', color: AppTheme.textMuted),
                     ),
+                    if (_isInterrupted) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        key: const Key('box_interruption_details'),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppTheme.statusAmber.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: AppTheme.statusAmber.withValues(alpha: 0.4)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.pause_circle_filled, size: 16, color: AppTheme.statusAmber),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'CAUSE OBSERVÉE : ${_getReasonLabel(_currentInterruptionReason)}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppTheme.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Compteur de gaps enregistrés : ${_sessionGaps.length} coupure(s) archivée(s) au manifest local.',
+                              style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                            ),
+                            const SizedBox(height: 2),
+                            const Text(
+                              'Continuité factice exclue : segment scellé avec SHA-256 avant la coupure.',
+                              style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: AppTheme.textMuted),
+                            ),
+                            const SizedBox(height: 8),
+                            OutlinedButton.icon(
+                              key: const Key('btn_resume_after_interruption'),
+                              onPressed: _onResumeAfterInterruption,
+                              icon: const Icon(Icons.play_arrow, size: 16, color: AppTheme.primaryNavy),
+                              label: const Text(
+                                'REPRENDRE LA CAPTATION DE LA SÉANCE',
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.primaryNavy),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                side: const BorderSide(color: AppTheme.primaryNavy),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ] else if (_sessionGaps.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        key: const Key('box_timeline_gaps_count'),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surfaceSubtle,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: AppTheme.borderNeutral),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.timeline_rounded, size: 14, color: AppTheme.textSecondary),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Timeline vérifiée : ${_sessionGaps.length} interruption(s) archivée(s) sans continuité factice',
+                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     if (_activeSession!.captureSources.isNotEmpty &&
                         _activeSession!.captureSources.first.metadata['offlineFirst'] == true) ...[
                       const SizedBox(height: 6),
@@ -592,14 +875,18 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
       children: [
         ElevatedButton.icon(
           key: const Key('btn_start_meeting_now'),
-          onPressed: _onStartMeetingNow,
+          onPressed: _isInterrupted ? _onResumeAfterInterruption : _onStartMeetingNow,
           icon: Icon(
-            isSessionActive ? Icons.sync : Icons.fiber_manual_record,
+            isSessionActive
+                ? (_isInterrupted ? Icons.play_arrow : Icons.sync)
+                : Icons.fiber_manual_record,
             color: Colors.white,
             size: 18,
           ),
           label: Text(
-            isSessionActive ? 'REPRENDRE LA SÉANCE EN COURS' : 'DÉMARRER MAINTENANT',
+            isSessionActive
+                ? (_isInterrupted ? 'REPRENDRE APRÈS INTERRUPTION' : 'REPRENDRE LA SÉANCE EN COURS')
+                : 'DÉMARRER MAINTENANT',
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
@@ -608,7 +895,9 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
             ),
           ),
           style: ElevatedButton.styleFrom(
-            backgroundColor: isSessionActive ? AppTheme.primaryNavy : AppTheme.statusRed,
+            backgroundColor: isSessionActive
+                ? (_isInterrupted ? const Color(0xFFD97706) : AppTheme.primaryNavy)
+                : AppTheme.statusRed,
             padding: const EdgeInsets.symmetric(vertical: 16),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
           ),

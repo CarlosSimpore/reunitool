@@ -18,6 +18,14 @@ abstract class MeetingRepository {
   Future<List<TimelineGap>> getSessionGaps(String sessionId);
   Future<CaptureSessionMetrics?> getCaptureMetrics(String sessionId);
   Future<RecoveryResult> recoverUnsealedSession();
+
+  // Ticket 4.2: Background and interruption gaps
+  bool get isCaptureInterrupted;
+  GapReason? get currentInterruptionReason;
+  Stream<bool>? get onInterruptionChanged;
+  Future<RecordingChunk?> simulateInterruption(GapReason reason);
+  Future<TimelineGap?> resumeAfterInterruption();
+
   Future<void> dispose();
 }
 

@@ -1,6 +1,10 @@
 enum GapReason {
   osInterruption,
   callIncoming,
+  audioFocusLoss,
+  screenLockOemSleep,
+  permissionRevoked,
+  priorityAlarm,
   networkOffline,
   appCrashRecovery,
   manualPause;
@@ -11,6 +15,14 @@ enum GapReason {
         return GapReason.osInterruption;
       case 'CALL_INCOMING':
         return GapReason.callIncoming;
+      case 'AUDIO_FOCUS_LOSS':
+        return GapReason.audioFocusLoss;
+      case 'SCREEN_LOCK_OEM_SLEEP':
+        return GapReason.screenLockOemSleep;
+      case 'PERMISSION_REVOKED':
+        return GapReason.permissionRevoked;
+      case 'PRIORITY_ALARM':
+        return GapReason.priorityAlarm;
       case 'NETWORK_OFFLINE':
         return GapReason.networkOffline;
       case 'APP_CRASH_RECOVERY':
@@ -27,6 +39,14 @@ enum GapReason {
         return 'OS_INTERRUPTION';
       case GapReason.callIncoming:
         return 'CALL_INCOMING';
+      case GapReason.audioFocusLoss:
+        return 'AUDIO_FOCUS_LOSS';
+      case GapReason.screenLockOemSleep:
+        return 'SCREEN_LOCK_OEM_SLEEP';
+      case GapReason.permissionRevoked:
+        return 'PERMISSION_REVOKED';
+      case GapReason.priorityAlarm:
+        return 'PRIORITY_ALARM';
       case GapReason.networkOffline:
         return 'NETWORK_OFFLINE';
       case GapReason.appCrashRecovery:
@@ -79,6 +99,8 @@ class TimelineGap {
     required this.reason,
     required this.observedAtUtc,
   });
+
+  int get durationMs => endMs - startMs;
 
   factory TimelineGap.fromJson(Map<String, dynamic> json) {
     return TimelineGap(
