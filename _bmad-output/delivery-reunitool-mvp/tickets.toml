@@ -1,0 +1,89 @@
+[[epic]]
+id = 1
+slug = "epic-foundational-contracts"
+title = "Foundational contracts and engineering skeleton"
+covers = ["DEL-01"]
+
+[[epic]]
+id = 15
+slug = "epic-poc-gates"
+title = "Technical POC gates"
+covers = ["DEL-15"]
+
+[[epic]]
+id = 2
+slug = "epic-identity-organization-permissions"
+title = "Identity, organization, and scoped permissions"
+covers = ["DEL-02"]
+
+[[epic]]
+id = 3
+slug = "epic-meeting-governance"
+title = "Meeting governance and preparation"
+covers = ["DEL-03"]
+
+[[epic]]
+id = 4
+slug = "epic-mobile-capture"
+title = "Resilient mobile capture and sync"
+covers = ["DEL-04"]
+
+[[epic]]
+id = 5
+slug = "epic-media-ingestion"
+title = "Media ingestion and integrity"
+covers = ["DEL-05"]
+
+[[epic]]
+id = 6
+slug = "epic-transcription"
+title = "Transcription and speaker clusters"
+covers = ["DEL-06"]
+
+[[epic]]
+id = 7
+slug = "epic-ai-suggestions"
+title = "Structured AI suggestions"
+covers = ["DEL-07"]
+
+[[epic]]
+id = 8
+slug = "epic-reconciliation"
+title = "Human reconciliation and evidence"
+covers = ["DEL-08"]
+
+[[epic]]
+id = 9
+slug = "epic-document-engine"
+title = "Deterministic document engine"
+covers = ["DEL-09"]
+
+[[epic]]
+id = 10
+slug = "epic-rule-packs"
+title = "Versioned governance Rule Packs"
+covers = ["DEL-10"]
+
+[[epic]]
+id = 11
+slug = "epic-approval-versioning"
+title = "Approval and official versioning"
+covers = ["DEL-11"]
+
+[[epic]]
+id = 12
+slug = "epic-actions-continuity"
+title = "Actions and N to N+1 continuity"
+covers = ["DEL-12"]
+
+[[epic]]
+id = 13
+slug = "epic-audit-retention"
+title = "Audit, retention, and data lifecycle"
+covers = ["DEL-13"]
+
+[[epic]]
+id = 14
+slug = "epic-notifications"
+title = "Lifecycle notifications"
+covers = ["DEL-14"]
