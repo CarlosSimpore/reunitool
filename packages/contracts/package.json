@@ -1,0 +1,15 @@
+{
+  "name": "@reunitool/contracts",
+  "version": "0.1.0",
+  "description": "Shared domain, media sync, timeline, and transcript contracts for Reunitool",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test"
+  },
+  "keywords": ["reunitool", "contracts", "governance", "transcription"],
+  "author": "Reunitool Team",
+  "license": "UNLICENSED",
+  "private": true
+}

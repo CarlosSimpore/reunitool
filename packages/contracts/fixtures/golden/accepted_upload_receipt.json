@@ -1,0 +1,9 @@
+{
+  "status": "ACCEPTED",
+  "sessionId": "01923f4b-1234-7000-8000-000000000001",
+  "chunkIndex": 1,
+  "byteLength": 1048576,
+  "receivedSha256": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+  "receivedAtUtc": "2026-09-29T19:31:00.045Z",
+  "message": "Chunk payload received, durable checksum verification in progress"
+}

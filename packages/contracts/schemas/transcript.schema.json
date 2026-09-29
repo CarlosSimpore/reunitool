@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reunitool.com/schemas/transcript.schema.json",
+  "title": "Transcript",
+  "type": "object",
+  "required": [
+    "id",
+    "meetingId",
+    "sessionId",
+    "captureSourceId",
+    "sourceType",
+    "hasAudio",
+    "language",
+    "segments",
+    "speakerClusters",
+    "createdAtUtc",
+    "updatedAtUtc"
+  ],
+  "properties": {
+    "id": { "type": "string" },
+    "meetingId": { "type": "string" },
+    "sessionId": { "type": "string" },
+    "captureSourceId": { "type": "string" },
+    "sourceType": {
+      "type": "string",
+      "enum": [
+        "MICROPHONE_RECORDING",
+        "IMPORTED_AUDIO",
+        "IMPORTED_TRANSCRIPT_ONLY"
+      ]
+    },
+    "hasAudio": { "type": "boolean" },
+    "mediaAssetId": { "type": ["string", "null"] },
+    "language": { "type": "string" },
+    "isLanguageUncertain": { "type": "boolean" },
+    "speakerClusters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "clusterLabel",
+          "isAnonymous",
+          "totalSpokenDurationMs"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "clusterLabel": { "type": "string" },
+          "assignedParticipantId": { "type": ["string", "null"] },
+          "isAnonymous": { "type": "boolean" },
+          "totalSpokenDurationMs": { "type": "integer", "minimum": 0 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "segments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "transcriptId",
+          "segmentIndex",
+          "timeRange",
+          "speakerKind",
+          "text",
+          "confidenceScore"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "transcriptId": { "type": "string" },
+          "segmentIndex": { "type": "integer", "minimum": 0 },
+          "timeRange": {
+            "type": "object",
+            "required": ["startMs", "endMs"],
+            "properties": {
+              "startMs": { "type": "integer", "minimum": 0 },
+              "endMs": { "type": "integer", "minimum": 0 }
+            },
+            "additionalProperties": false
+          },
+          "speakerKind": {
+            "type": "string",
+            "enum": ["IDENTIFIED_CLUSTER", "UNKNOWN", "OVERLAPPING_SPEECH"]
+          },
+          "speakerClusterId": { "type": ["string", "null"] },
+          "text": { "type": "string" },
+          "confidenceScore": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["word", "startMs", "endMs", "confidence"],
+              "properties": {
+                "word": { "type": "string" },
+                "startMs": { "type": "integer", "minimum": 0 },
+                "endMs": { "type": "integer", "minimum": 0 },
+                "confidence": { "type": "number" }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "createdAtUtc": { "type": "string", "format": "date-time" },
+    "updatedAtUtc": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,50 @@
+{
+  "id": "01923f4b-tra-7000-8000-000000000003",
+  "meetingId": "01923f4b-meet-7000-8000-000000000001",
+  "sessionId": "01923f4b-1234-7000-8000-000000000001",
+  "captureSourceId": "01923f4b-cap-7000-8000-000000000001",
+  "sourceType": "MICROPHONE_RECORDING",
+  "hasAudio": true,
+  "mediaAssetId": "01923f4b-med-7000-8000-000000000001",
+  "language": "fr-FR",
+  "isLanguageUncertain": true,
+  "speakerClusters": [
+    {
+      "id": "01923f4b-spk-7000-8000-000000000001",
+      "clusterLabel": "Locuteur 1 (Président)",
+      "assignedParticipantId": "01923f4b-part-7000-8000-000000000001",
+      "isAnonymous": false,
+      "totalSpokenDurationMs": 15000
+    }
+  ],
+  "segments": [
+    {
+      "id": "01923f4b-seg-7000-8000-000000000010",
+      "transcriptId": "01923f4b-tra-7000-8000-000000000003",
+      "segmentIndex": 0,
+      "timeRange": {
+        "startMs": 45000,
+        "endMs": 48200
+      },
+      "speakerKind": "UNKNOWN",
+      "speakerClusterId": null,
+      "text": "[Intervention inaudible dans le fond de salle]",
+      "confidenceScore": 0.42
+    },
+    {
+      "id": "01923f4b-seg-7000-8000-000000000011",
+      "transcriptId": "01923f4b-tra-7000-8000-000000000003",
+      "segmentIndex": 1,
+      "timeRange": {
+        "startMs": 48500,
+        "endMs": 53000
+      },
+      "speakerKind": "OVERLAPPING_SPEECH",
+      "speakerClusterId": null,
+      "text": "[Paroles simultanées entre plusieurs participants - vote contesté]",
+      "confidenceScore": 0.35
+    }
+  ],
+  "createdAtUtc": "2026-09-29T19:42:00.000Z",
+  "updatedAtUtc": "2026-09-29T19:42:00.000Z"
+}

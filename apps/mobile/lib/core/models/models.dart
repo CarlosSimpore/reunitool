@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+export 'contracts/contracts.dart';
 
 @immutable
 class Organization {
