@@ -18,7 +18,10 @@ class MyActionsScreen extends StatelessWidget {
       ),
       body: actions.isEmpty
           ? const Center(
-              child: Text('Aucune action assignée pour le moment.'),
+              child: Text(
+                'Aucune action assignée pour le moment.',
+                style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+              ),
             )
           : ListView.separated(
               padding: const EdgeInsets.all(16.0),
@@ -37,8 +40,8 @@ class MyActionsScreen extends StatelessWidget {
                             _buildPriorityChip(action.priority),
                             const Spacer(),
                             Text(
-                              'Échéance : ${action.dueDate.day}/${action.dueDate.month}/${action.dueDate.year}',
-                              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                              'Échéance : ${action.dueDate.day.toString().padLeft(2, '0')}/${action.dueDate.month.toString().padLeft(2, '0')}/${action.dueDate.year}',
+                              style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
                             ),
                           ],
                         ),
@@ -46,18 +49,19 @@ class MyActionsScreen extends StatelessWidget {
                         Text(
                           action.title,
                           style: const TextStyle(
-                            fontSize: 15,
+                            fontSize: 14,
                             fontWeight: FontWeight.w700,
+                            color: AppTheme.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Row(
                           children: [
-                            const Icon(Icons.person_outline, size: 16, color: Colors.grey),
+                            const Icon(Icons.person_outline, size: 14, color: AppTheme.textMuted),
                             const SizedBox(width: 4),
                             Text(
                               action.assigneeName,
-                              style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+                              style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                             ),
                             const Spacer(),
                             _buildStatusBadge(action.status),
@@ -77,31 +81,32 @@ class MyActionsScreen extends StatelessWidget {
     String label;
     switch (priority) {
       case ActionPriority.urgent:
-        color = Colors.red;
+        color = AppTheme.statusRed;
         label = 'URGENT';
         break;
       case ActionPriority.high:
-        color = Colors.deepOrange;
+        color = const Color(0xFFC2410C); // Deep rust/orange
         label = 'ÉLEVÉE';
         break;
       case ActionPriority.medium:
-        color = Colors.amber.shade800;
+        color = AppTheme.statusAmber;
         label = 'MOYENNE';
         break;
       case ActionPriority.low:
-        color = Colors.blueGrey;
+        color = AppTheme.secondarySlate;
         label = 'BASSE';
         break;
     }
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(4), // Rectangular, No Pill
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: color),
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: color, letterSpacing: 0.5),
       ),
     );
   }
@@ -111,25 +116,25 @@ class MyActionsScreen extends StatelessWidget {
       case ActionStatus.completed:
         return const Row(
           children: [
-            Icon(Icons.check_circle, size: 16, color: AppTheme.statusGreen),
+            Icon(Icons.check_circle_outline, size: 14, color: AppTheme.statusGreen),
             SizedBox(width: 4),
-            Text('Terminé', style: TextStyle(fontSize: 12, color: AppTheme.statusGreen, fontWeight: FontWeight.w600)),
+            Text('Terminé', style: TextStyle(fontSize: 11, color: AppTheme.statusGreen, fontWeight: FontWeight.w700)),
           ],
         );
       case ActionStatus.inProgress:
         return const Row(
           children: [
-            Icon(Icons.timelapse, size: 16, color: AppTheme.accentIndigo),
+            Icon(Icons.timelapse_outlined, size: 14, color: AppTheme.accentBlue),
             SizedBox(width: 4),
-            Text('En cours', style: TextStyle(fontSize: 12, color: AppTheme.accentIndigo, fontWeight: FontWeight.w600)),
+            Text('En cours', style: TextStyle(fontSize: 11, color: AppTheme.accentBlue, fontWeight: FontWeight.w700)),
           ],
         );
       case ActionStatus.pending:
         return const Row(
           children: [
-            Icon(Icons.schedule, size: 16, color: AppTheme.statusAmber),
+            Icon(Icons.schedule, size: 14, color: AppTheme.statusAmber),
             SizedBox(width: 4),
-            Text('À faire', style: TextStyle(fontSize: 12, color: AppTheme.statusAmber, fontWeight: FontWeight.w600)),
+            Text('À faire', style: TextStyle(fontSize: 11, color: AppTheme.statusAmber, fontWeight: FontWeight.w700)),
           ],
         );
     }

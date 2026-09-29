@@ -4,6 +4,8 @@ import '../../../core/repositories/meeting_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../session/screens/meeting_details_screen.dart';
 import '../../actions/screens/my_actions_screen.dart';
+import '../../legal/screens/privacy_policy_screen.dart';
+import '../../legal/screens/terms_of_service_screen.dart';
 
 class HomeOperationalScreen extends StatefulWidget {
   final MeetingRepository repository;
@@ -62,19 +64,19 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
       SnackBar(
         content: const Row(
           children: [
-            Icon(Icons.mic, color: Colors.white),
+            Icon(Icons.mic, color: Colors.white, size: 20),
             SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Démarrage express de séance (POC-1 / Ticket 3.2)',
-                style: TextStyle(fontWeight: FontWeight.w600),
+                'Enregistrement de séance initialisé (Mode autonome)',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
               ),
             ),
           ],
         ),
-        backgroundColor: AppTheme.accentIndigo,
+        backgroundColor: AppTheme.primaryNavy,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
     );
   }
@@ -85,30 +87,38 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            const Icon(Icons.shield_outlined, color: AppTheme.accentIndigo, size: 24),
+            const Icon(Icons.shield_outlined, color: AppTheme.primaryNavy, size: 20),
             const SizedBox(width: 8),
-            const Text('REUNITOOL FIELD'),
+            const Text(
+              'REUNITOOL FIELD',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.5,
+              ),
+            ),
             const Spacer(),
             if (_activeOrg != null)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppTheme.primaryBlue.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppTheme.primaryBlue.withValues(alpha: 0.2)),
+                  color: AppTheme.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: AppTheme.borderNeutral),
                 ),
                 child: Text(
                   _activeOrg!.code,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: AppTheme.primaryBlue,
+                    color: AppTheme.primaryNavy,
                   ),
                 ),
               ),
           ],
         ),
       ),
+      drawer: _buildAppDrawer(),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
@@ -119,7 +129,7 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Badge Persistance Locale Observée
+                    // Badge Persistance Locale Observée (Rectangulaire, sobre)
                     _buildPersistenceBadge(),
                     const SizedBox(height: 16),
 
@@ -128,13 +138,13 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                     const SizedBox(height: 20),
 
                     // Section Séance du jour
-                    Text(
-                      'SÉANCE DU JOUR',
+                    const Text(
+                      'SÉANCE STATUTAIRE DU JOUR',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 11,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 1.1,
-                        color: Colors.grey.shade600,
+                        letterSpacing: 1.0,
+                        color: AppTheme.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -143,15 +153,20 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                     else
                       _buildEmptyMeetingCard(),
 
-                    const SizedBox(height: 24),
-
-                    // Bouton Action Primaire: DÉMARRER MAINTENANT
-                    _buildStartNowButton(),
-
                     const SizedBox(height: 20),
 
-                    // Actions Secondaires: Mes Actions & Navigation
+                    // Bouton Action Primaire: DÉMARRER MAINTENANT (Rectangulaire, non-pilule)
+                    _buildStartNowButton(),
+
+                    const SizedBox(height: 16),
+
+                    // Actions Secondaires: Mes Engagements (SCR-M04)
                     _buildSecondaryActions(),
+
+                    const SizedBox(height: 24),
+
+                    // Pied de page légal et gouvernance
+                    _buildLegalFooter(),
                   ],
                 ),
               ),
@@ -161,15 +176,15 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
 
   Widget _buildPersistenceBadge() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: AppTheme.statusGreen.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.statusGreen.withValues(alpha: 0.3)),
+        color: AppTheme.statusGreen.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppTheme.statusGreen.withValues(alpha: 0.35)),
       ),
       child: const Row(
         children: [
-          Icon(Icons.check_circle_rounded, color: AppTheme.statusGreen, size: 20),
+          Icon(Icons.check_circle_outline, color: AppTheme.statusGreen, size: 18),
           SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -178,19 +193,19 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                 Text(
                   'Persistance locale garantie',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.statusGreen,
                   ),
                 ),
                 Text(
-                  'Prêt pour capture autonome sans dépendance réseau',
-                  style: TextStyle(fontSize: 11, color: Colors.black87),
+                  'Capture autonome active • Données chiffrées au repos',
+                  style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
                 ),
               ],
             ),
           ),
-          Icon(Icons.cloud_off, size: 18, color: AppTheme.statusGreen),
+          Icon(Icons.lock_outline, size: 16, color: AppTheme.statusGreen),
         ],
       ),
     );
@@ -203,19 +218,24 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
           padding: const EdgeInsets.all(16.0),
           child: Text(
             'Aucune organisation sélectionnée',
-            style: TextStyle(color: Colors.grey.shade600),
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
           ),
         ),
       );
     }
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(14.0),
         child: Row(
           children: [
-            CircleAvatar(
-              backgroundColor: AppTheme.primaryBlue.withValues(alpha: 0.1),
-              child: const Icon(Icons.business_rounded, color: AppTheme.primaryBlue),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceSubtle,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: AppTheme.borderNeutral),
+              ),
+              child: const Icon(Icons.apartment_rounded, color: AppTheme.primaryNavy, size: 20),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -225,19 +245,20 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                   Text(
                     _activeOrg!.name,
                     style: const TextStyle(
-                      fontSize: 15,
+                      fontSize: 14,
                       fontWeight: FontWeight.w700,
+                      color: AppTheme.textPrimary,
                     ),
                   ),
                   Text(
-                    'Identifiant Tenant: ${_activeOrg!.id}',
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    'Identifiant Tenant : ${_activeOrg!.id}',
+                    style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
                   ),
                 ],
               ),
             ),
             PopupMenuButton<Organization>(
-              icon: const Icon(Icons.swap_horiz_rounded),
+              icon: const Icon(Icons.swap_vert_rounded, size: 20, color: AppTheme.textSecondary),
               tooltip: 'Changer d\'organisation',
               onSelected: (org) {
                 setState(() => _activeOrg = org);
@@ -247,7 +268,7 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                 return _orgs.map((org) {
                   return PopupMenuItem(
                     value: org,
-                    child: Text(org.name),
+                    child: Text(org.name, style: const TextStyle(fontSize: 13)),
                   );
                 }).toList();
               },
@@ -268,24 +289,26 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                   decoration: BoxDecoration(
-                    color: AppTheme.statusAmber.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
+                    color: AppTheme.statusAmber.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: AppTheme.statusAmber.withValues(alpha: 0.3)),
                   ),
                   child: const Text(
                     'EN PRÉPARATION',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 10,
                       fontWeight: FontWeight.w800,
                       color: AppTheme.statusAmber,
+                      letterSpacing: 0.5,
                     ),
                   ),
                 ),
                 const Spacer(),
                 Text(
-                  '${meeting.attendeesCount} participants',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  '${meeting.attendeesCount} participants inscrits',
+                  style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
                 ),
               ],
             ),
@@ -293,38 +316,37 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
             Text(
               meeting.title,
               style: const TextStyle(
-                fontSize: 17,
+                fontSize: 15,
                 fontWeight: FontWeight.w800,
+                color: AppTheme.textPrimary,
               ),
             ),
             const SizedBox(height: 8),
             Row(
               children: [
-                Icon(Icons.location_on_outlined, size: 16, color: Colors.grey.shade600),
+                const Icon(Icons.location_on_outlined, size: 15, color: AppTheme.textMuted),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
                     meeting.location,
-                    style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+                    style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 14),
-            OutlinedButton.icon(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => MeetingDetailsScreen(meeting: meeting),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.format_list_bulleted_rounded, size: 18),
-              label: const Text('Ouvrir la séance & Ordre du jour'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.primaryBlue,
-                side: const BorderSide(color: Color(0xFFCBD5E1)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => MeetingDetailsScreen(meeting: meeting),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.list_alt_rounded, size: 16),
+                label: const Text('Consulter l\'Ordre du Jour & Documents', style: TextStyle(fontSize: 13)),
               ),
             ),
           ],
@@ -336,20 +358,20 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
   Widget _buildEmptyMeetingCard() {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(24.0),
+        padding: const EdgeInsets.all(20.0),
         child: Column(
-          children: [
-            Icon(Icons.event_busy_rounded, size: 40, color: Colors.grey.shade400),
-            const SizedBox(height: 8),
-            const Text(
-              'Aucune séance planifiée pour aujourd\'hui',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 4),
+          children: const [
+            Icon(Icons.event_note_outlined, size: 36, color: AppTheme.textMuted),
+            SizedBox(height: 8),
             Text(
-              'Vous pouvez tout de même démarrer un enregistrement express ci-dessous.',
+              'Aucune séance planifiée pour aujourd\'hui',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
+            SizedBox(height: 4),
+            Text(
+              'Vous pouvez initier un enregistrement express autonome ci-dessous.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
             ),
           ],
         ),
@@ -361,48 +383,158 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
     return ElevatedButton.icon(
       key: const Key('btn_start_meeting_now'),
       onPressed: _onStartMeetingNow,
-      icon: const Icon(Icons.radio_button_checked_rounded, color: Colors.white, size: 24),
+      icon: const Icon(Icons.fiber_manual_record, color: Colors.white, size: 18),
       label: const Text(
         'DÉMARRER MAINTENANT',
         style: TextStyle(
-          fontSize: 16,
+          fontSize: 14,
           fontWeight: FontWeight.w800,
-          letterSpacing: 0.5,
+          letterSpacing: 0.8,
           color: Colors.white,
         ),
       ),
       style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFFDC2626), // Rouge enregistrement officiel
-        padding: const EdgeInsets.symmetric(vertical: 18),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        elevation: 2,
+        backgroundColor: AppTheme.statusRed,
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
     );
   }
 
   Widget _buildSecondaryActions() {
     return Card(
-      child: Column(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceSubtle,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: AppTheme.borderNeutral),
+          ),
+          child: const Icon(Icons.assignment_outlined, color: AppTheme.primaryNavy, size: 18),
+        ),
+        title: const Text(
+          'Mes Engagements (SCR-M04)',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+        ),
+        subtitle: Text(
+          '${_actions.length} action(s) sous votre responsabilité',
+          style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+        ),
+        trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.textMuted),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => MyActionsScreen(actions: _actions),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildLegalFooter() {
+    return Column(
+      children: [
+        const Divider(height: 24),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
+                );
+              },
+              child: const Text(
+                'Politique de Confidentialité',
+                style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+              ),
+            ),
+            const Text('•', style: TextStyle(color: AppTheme.textMuted)),
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const TermsOfServiceScreen()),
+                );
+              },
+              child: const Text(
+                'Conditions d\'Utilisation (CGU)',
+                style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+              ),
+            ),
+          ],
+        ),
+        const Text(
+          'Reunitool v1.0.0 • Environnement de Gouvernance Sécurisé',
+          style: TextStyle(fontSize: 10, color: AppTheme.textMuted),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAppDrawer() {
+    return Drawer(
+      child: ListView(
+        padding: EdgeInsets.zero,
         children: [
-          ListTile(
-            leading: CircleAvatar(
-              backgroundColor: AppTheme.accentIndigo.withValues(alpha: 0.1),
-              child: const Icon(Icons.assignment_turned_in_outlined, color: AppTheme.accentIndigo),
-            ),
-            title: const Text(
-              'Mes Engagements (My Actions)',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(
-              '${_actions.length} action(s) sous votre responsabilité',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-            ),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => MyActionsScreen(actions: _actions),
+          DrawerHeader(
+            decoration: const BoxDecoration(color: AppTheme.primaryNavy),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: const [
+                Icon(Icons.shield_outlined, color: Colors.white, size: 30),
+                SizedBox(height: 10),
+                Text(
+                  'REUNITOOL FIELD',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                  ),
                 ),
+                Text(
+                  'Gouvernance & Séances Officielles',
+                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.home_outlined, size: 20),
+            title: const Text('Accueil Opérationnel', style: TextStyle(fontSize: 13)),
+            onTap: () => Navigator.of(context).pop(),
+          ),
+          ListTile(
+            leading: const Icon(Icons.assignment_outlined, size: 20),
+            title: const Text('Mes Engagements (SCR-M04)', style: TextStyle(fontSize: 13)),
+            onTap: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => MyActionsScreen(actions: _actions)),
+              );
+            },
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined, size: 20),
+            title: const Text('Politique de Confidentialité', style: TextStyle(fontSize: 13)),
+            onTap: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.gavel_outlined, size: 20),
+            title: const Text('Conditions d\'Utilisation (CGU)', style: TextStyle(fontSize: 13)),
+            onTap: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const TermsOfServiceScreen()),
               );
             },
           ),

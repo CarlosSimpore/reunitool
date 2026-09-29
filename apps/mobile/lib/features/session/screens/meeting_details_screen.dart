@@ -14,7 +14,7 @@ class MeetingDetailsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Séance du jour'),
+        title: const Text('Ordre du Jour & Séance'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -30,19 +30,20 @@ class MeetingDetailsScreen extends StatelessWidget {
                     Text(
                       meeting.title,
                       style: const TextStyle(
-                        fontSize: 18,
+                        fontSize: 16,
                         fontWeight: FontWeight.w800,
+                        color: AppTheme.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        const Icon(Icons.location_on_outlined, size: 16, color: Colors.grey),
+                        const Icon(Icons.location_on_outlined, size: 15, color: AppTheme.textMuted),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             meeting.location,
-                            style: TextStyle(color: Colors.grey.shade700),
+                            style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                           ),
                         ),
                       ],
@@ -50,11 +51,11 @@ class MeetingDetailsScreen extends StatelessWidget {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.people_alt_outlined, size: 16, color: Colors.grey),
+                        const Icon(Icons.groups_outlined, size: 15, color: AppTheme.textMuted),
                         const SizedBox(width: 4),
                         Text(
-                          '${meeting.attendeesCount} participants inscrits',
-                          style: TextStyle(color: Colors.grey.shade700),
+                          '${meeting.attendeesCount} participants inscrits • Quorum statutaire requis',
+                          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                         ),
                       ],
                     ),
@@ -64,15 +65,15 @@ class MeetingDetailsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             const Text(
-              'POINTS DE L\'ORDRE DU JOUR',
+              'POINTS DE L\'ORDRE DU JOUR STATUTAIRE',
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 11,
                 fontWeight: FontWeight.w800,
-                letterSpacing: 1.1,
-                color: Colors.grey,
+                letterSpacing: 1.0,
+                color: AppTheme.textSecondary,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -81,21 +82,32 @@ class MeetingDetailsScreen extends StatelessWidget {
               itemBuilder: (context, index) {
                 return Card(
                   child: ListTile(
-                    leading: CircleAvatar(
-                      radius: 14,
-                      backgroundColor: AppTheme.accentIndigo.withValues(alpha: 0.1),
+                    dense: true,
+                    leading: Container(
+                      width: 24,
+                      height: 24,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceSubtle,
+                        borderRadius: BorderRadius.circular(4), // Rectangular, No Pill
+                        border: Border.all(color: AppTheme.borderNeutral),
+                      ),
                       child: Text(
                         '${index + 1}',
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: AppTheme.accentIndigo,
+                          color: AppTheme.primaryNavy,
                         ),
                       ),
                     ),
                     title: Text(
                       meeting.agendaPoints[index],
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textPrimary,
+                      ),
                     ),
                   ),
                 );
