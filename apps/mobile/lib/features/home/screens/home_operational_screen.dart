@@ -32,8 +32,10 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
   Organization? _activeOrg;
   List<Organization> _orgs = [];
   Meeting? _todayMeeting;
+  MeetingSession? _activeSession;
   List<ActionItem> _actions = [];
   bool _isLoading = true;
+  String? _currentSessionIdempotencyKey;
 
   @override
   void initState() {
@@ -47,9 +49,13 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
       final orgs = await widget.repository.getOrganizations();
       final active = await widget.repository.getActiveOrganization();
       Meeting? today;
+      MeetingSession? activeSession;
       List<ActionItem> actions = [];
       if (active != null) {
         today = await widget.repository.getTodayMeeting(active.id);
+        if (today != null) {
+          activeSession = await widget.repository.getActiveSession(today.id);
+        }
         actions = await widget.repository.getMyActions();
       }
       if (mounted) {
@@ -57,6 +63,7 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
           _orgs = orgs;
           _activeOrg = active;
           _todayMeeting = today;
+          _activeSession = activeSession;
           _actions = actions;
           _isLoading = false;
         });
@@ -68,26 +75,115 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
     }
   }
 
-  void _onStartMeetingNow() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Row(
-          children: [
-            Icon(Icons.mic, color: Colors.white, size: 20),
-            SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Enregistrement de séance initialisé (Mode autonome)',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-              ),
-            ),
-          ],
+  Future<void> _onStartMeetingNow() async {
+    if (_todayMeeting == null || _activeOrg == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Aucune séance planifiée disponible pour initialiser une session.'),
+          backgroundColor: AppTheme.textSecondary,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         ),
-        backgroundColor: AppTheme.primaryNavy,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-      ),
-    );
+      );
+      return;
+    }
+
+    // Conservation de la clé d'idempotence pour les réessais / multi-clics
+    _currentSessionIdempotencyKey ??= 'idem-${_todayMeeting!.id}-${DateTime.now().millisecondsSinceEpoch}';
+
+    try {
+      final command = StartMeetingCommand(
+        meetingId: _todayMeeting!.id,
+        tenantId: _activeOrg!.id,
+        idempotencyKey: _currentSessionIdempotencyKey!,
+        sourceType: CaptureSourceType.mobileMic,
+      );
+
+      final session = await widget.repository.startMeetingNow(command);
+      final updatedMeeting = await widget.repository.getTodayMeeting(_activeOrg!.id);
+
+      if (mounted) {
+        setState(() {
+          _activeSession = session;
+          if (updatedMeeting != null) {
+            _todayMeeting = updatedMeeting;
+          }
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Enregistrement de séance initialisé (Mode traceur client - Sans enregistrement réel) [${session.id}]',
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: AppTheme.primaryNavy,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Erreur lors du démarrage : $e',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            ),
+            backgroundColor: AppTheme.statusRed,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _onConcludeSession() async {
+    if (_activeSession == null || _activeOrg == null) return;
+    try {
+      final concluded = await widget.repository.concludeSession(_activeSession!.id);
+      final updatedMeeting = await widget.repository.getTodayMeeting(_activeOrg!.id);
+      if (mounted) {
+        setState(() {
+          _activeSession = null;
+          _currentSessionIdempotencyKey = null;
+          if (updatedMeeting != null) {
+            _todayMeeting = updatedMeeting;
+          }
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Séance clôturée avec succès (${concluded.id}).',
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+            backgroundColor: AppTheme.primaryNavy,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur lors de la clôture : $e'),
+            backgroundColor: AppTheme.statusRed,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -289,6 +385,8 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
   }
 
   Widget _buildTodayMeetingCard(Meeting meeting) {
+    final isSessionActive = _activeSession != null && _activeSession!.isActive;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -297,23 +395,49 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppTheme.statusAmber.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: AppTheme.statusAmber.withValues(alpha: 0.3)),
-                  ),
-                  child: const Text(
-                    'EN PRÉPARATION',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.statusAmber,
-                      letterSpacing: 0.5,
+                if (isSessionActive)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppTheme.statusGreen.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: AppTheme.statusGreen.withValues(alpha: 0.35)),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.fiber_manual_record, color: AppTheme.statusGreen, size: 10),
+                        SizedBox(width: 6),
+                        Text(
+                          'SÉANCE EN COURS',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.statusGreen,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppTheme.statusAmber.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: AppTheme.statusAmber.withValues(alpha: 0.3)),
+                    ),
+                    child: const Text(
+                      'EN PRÉPARATION',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.statusAmber,
+                        letterSpacing: 0.5,
+                      ),
                     ),
                   ),
-                ),
                 const Spacer(),
                 Text(
                   '${meeting.attendeesCount} participants inscrits',
@@ -343,6 +467,53 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                 ),
               ],
             ),
+            if (isSessionActive) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: AppTheme.borderNeutral),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.radio_button_checked, size: 16, color: AppTheme.statusGreen),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'STATUT OFFICIEL : SÉANCE ACTIVE (${_activeSession!.id})',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.primaryNavy,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Source de captation : ${_activeSession!.captureSources.isNotEmpty ? _activeSession!.captureSources.first.adapterDescriptor : "Adaptateur Traceur Client"}',
+                      style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Clé d\'idempotence : ${_activeSession!.idempotencyKey}',
+                      style: const TextStyle(fontSize: 10, fontFamily: 'monospace', color: AppTheme.textMuted),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Note de conformité : Mode traceur client actif sans allégation d\'enregistrement matériel réel (Ticket 3.2)',
+                      style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: AppTheme.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
@@ -389,24 +560,56 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
   }
 
   Widget _buildStartNowButton() {
-    return ElevatedButton.icon(
-      key: const Key('btn_start_meeting_now'),
-      onPressed: _onStartMeetingNow,
-      icon: const Icon(Icons.fiber_manual_record, color: Colors.white, size: 18),
-      label: const Text(
-        'DÉMARRER MAINTENANT',
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.8,
-          color: Colors.white,
+    final isSessionActive = _activeSession != null && _activeSession!.isActive;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ElevatedButton.icon(
+          key: const Key('btn_start_meeting_now'),
+          onPressed: _onStartMeetingNow,
+          icon: Icon(
+            isSessionActive ? Icons.sync : Icons.fiber_manual_record,
+            color: Colors.white,
+            size: 18,
+          ),
+          label: Text(
+            isSessionActive ? 'REPRENDRE LA SÉANCE EN COURS' : 'DÉMARRER MAINTENANT',
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.8,
+              color: Colors.white,
+            ),
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: isSessionActive ? AppTheme.primaryNavy : AppTheme.statusRed,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
         ),
-      ),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppTheme.statusRed,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-      ),
+        if (isSessionActive) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const Key('btn_conclude_session'),
+            onPressed: _onConcludeSession,
+            icon: const Icon(Icons.stop_circle_outlined, size: 18, color: AppTheme.statusRed),
+            label: const Text(
+              'CLÔTURER LA SÉANCE EN COURS',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.statusRed,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              side: const BorderSide(color: AppTheme.statusRed),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+            ),
+          ),
+        ],
+      ],
     );
   }
 
