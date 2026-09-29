@@ -44,6 +44,9 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
   bool _isInterrupted = false;
   GapReason? _currentInterruptionReason;
 
+  // Ticket 4.3: Crash Recovery & Operational Emergency Banner
+  ActiveCaptureSession? _crashedSession;
+
   @override
   void initState() {
     super.initState();
@@ -95,6 +98,13 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
       MeetingSession? activeSession;
       List<ActionItem> actions = [];
       List<TimelineGap> gaps = [];
+      ActiveCaptureSession? crashedSession;
+
+      // Détection Ticket 4.3 au lancement : session orpheline post-crash
+      try {
+        crashedSession = await widget.repository.checkPendingCrashRecovery();
+      } catch (_) {}
+
       if (active != null) {
         today = await widget.repository.getTodayMeeting(active.id);
         if (today != null) {
@@ -113,6 +123,7 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
           _activeSession = activeSession;
           _actions = actions;
           _sessionGaps = gaps;
+          _crashedSession = crashedSession;
           _isInterrupted = widget.repository.isCaptureInterrupted;
           _currentInterruptionReason = widget.repository.currentInterruptionReason;
           _isLoading = false;
@@ -121,6 +132,70 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
     } catch (_) {
       if (mounted) {
         setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _onCrashResumeRecording() async {
+    if (_crashedSession == null) return;
+    try {
+      final result = await widget.repository.recoverAndResumeSession(_crashedSession!.sessionId);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Session restaurée (${result.sessionId}) : coupure d\'incident archivée (${result.crashGap?.durationMs ?? 0}ms). Enregistrement repris.',
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+            backgroundColor: AppTheme.primaryNavy,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+      await _loadData();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur lors de la reprise post-incident : $e'),
+            backgroundColor: AppTheme.statusRed,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _onCrashConcludeSession() async {
+    if (_crashedSession == null) return;
+    try {
+      final result = await widget.repository.recoverAndConcludeSession(_crashedSession!.sessionId);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Session post-incident finalisée (${result.sessionId}). Manifeste consolidé et résidus purgés.',
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+            backgroundColor: AppTheme.primaryNavy,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+      await _loadData();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur lors de la finalisation post-incident : $e'),
+            backgroundColor: AppTheme.statusRed,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
       }
     }
   }
@@ -377,6 +452,12 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                     _buildPersistenceBadge(),
                     const SizedBox(height: 16),
 
+                    // Carte Reprise d'Urgence après incident système (Ticket 4.3)
+                    if (_crashedSession != null) ...[
+                      _buildCrashRecoveryCard(_crashedSession!),
+                      const SizedBox(height: 16),
+                    ],
+
                     // Contexte Organisation
                     _buildTenantContextCard(),
                     const SizedBox(height: 20),
@@ -451,6 +532,108 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
           ),
           Icon(Icons.lock_outline, size: 16, color: AppTheme.statusGreen),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCrashRecoveryCard(ActiveCaptureSession crashed) {
+    return Card(
+      key: const Key('card_crash_recovery_emergency'),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(6),
+        side: const BorderSide(color: AppTheme.statusAmber, width: 1.5),
+      ),
+      color: AppTheme.statusAmber.withValues(alpha: 0.08),
+      child: Padding(
+        padding: const EdgeInsets.all(14.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: AppTheme.statusAmber.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: const Icon(Icons.warning_amber_rounded, color: AppTheme.statusAmber, size: 20),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'INCIDENT SYSTÈME DÉTECTÉ • SESSION NON CONCLUE',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                          color: AppTheme.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Session orpheline : ${crashed.sessionId}',
+                        style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: AppTheme.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'L\'application a redémarré après une coupure brutale du processus. Le manifeste SQLite garantit la préservation des segments scellés intègres avec leur signature SHA-256.',
+              style: TextStyle(fontSize: 11, color: AppTheme.textSecondary, height: 1.3),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Zéro durée factice : un intervalle de coupure (APP_CRASH_RECOVERY) sera scellé jusqu\'à la reprise effective.',
+              style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: AppTheme.textMuted),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    key: const Key('btn_crash_resume_recording'),
+                    onPressed: _onCrashResumeRecording,
+                    icon: const Icon(Icons.play_arrow, size: 16, color: Colors.white),
+                    label: const Text(
+                      'REPRENDRE',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primaryNavy,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const Key('btn_crash_conclude_session'),
+                    onPressed: _onCrashConcludeSession,
+                    icon: const Icon(Icons.check_circle_outline, size: 16, color: AppTheme.statusRed),
+                    label: const Text(
+                      'FINALISER',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.statusRed),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: AppTheme.statusRed),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

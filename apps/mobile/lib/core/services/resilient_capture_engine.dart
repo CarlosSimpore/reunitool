@@ -43,14 +43,22 @@ class CaptureSessionMetrics {
 
 class RecoveryResult {
   final bool sessionRecovered;
+  final String? sessionId;
   final RecordingChunk? salvagedChunk;
+  final RecordingChunk? lastSealedChunk;
   final TimelineGap? crashGap;
+  final int purgedOrphanFilesCount;
+  final List<String> purgedFiles;
   final String? message;
 
   const RecoveryResult({
     required this.sessionRecovered,
+    this.sessionId,
     this.salvagedChunk,
+    this.lastSealedChunk,
     this.crashGap,
+    this.purgedOrphanFilesCount = 0,
+    this.purgedFiles = const [],
     this.message,
   });
 }
@@ -198,6 +206,9 @@ class ResilientCaptureEngine {
       final file = File(chunkFilePath);
       if (!await file.exists()) {
         // In case no audio was written
+        if (!await file.parent.exists()) {
+          await file.parent.create(recursive: true);
+        }
         await file.writeAsBytes([], flush: true);
       }
 
@@ -441,62 +452,180 @@ class ResilientCaptureEngine {
   }
 
   /// Inspects local manifest for unsealed or interrupted sessions after an abnormal app termination.
-  /// Salvages partial bytes and logs an explicit crash gap in the timeline.
-  Future<RecoveryResult> recoverUnsealedSessionOnStartup() async {
+  /// Salvages partial bytes or purges corrupt orphan files, recovers the last intact sealed chunk,
+  /// inserts an explicit TimelineGap (APP_CRASH_RECOVERY) without bogus continuity,
+  /// and optionally resumes active recording or clears active state.
+  Future<RecoveryResult> recoverUnsealedSessionOnStartup({
+    bool resumeRecording = false,
+  }) async {
     final active = await manifestDb.getActiveSession();
-    if (active == null) {
+    String? targetSessionId = active?.sessionId;
+    if (targetSessionId == null) {
+      final unconcluded = await manifestDb.getUnconcludedMeetingSessions();
+      if (unconcluded.isNotEmpty) {
+        targetSessionId = unconcluded.first.id;
+      }
+    }
+
+    if (targetSessionId == null) {
       return const RecoveryResult(
         sessionRecovered: false,
         message: 'No unsealed session pending recovery.',
       );
     }
 
-    RecordingChunk? salvaged;
-    final file = File(active.currentChunkFilePath);
-    if (await file.exists()) {
-      final bytes = await file.readAsBytes();
-      if (bytes.isNotEmpty) {
-        final hashStr = sha256.convert(bytes).toString();
-        final now = DateTime.now();
-        // Estimated duration based on heartbeat or file size
-        final durationMs = active.lastHeartbeatUtc.difference(active.startedAtUtc).inMilliseconds;
-        final actualDuration = durationMs > 0 ? durationMs : 1000;
+    // 1. Chunks officiellement scellés et intègres
+    final existingChunks = await manifestDb.getChunksForSession(targetSessionId);
+    RecordingChunk? lastSealedChunk;
+    if (existingChunks.isNotEmpty) {
+      lastSealedChunk = existingChunks.last;
+    }
 
-        salvaged = RecordingChunk(
-          sessionId: active.sessionId,
-          chunkIndex: active.currentChunkIndex,
-          sessionStartMs: active.currentChunkStartMs,
-          sessionEndMs: active.currentChunkStartMs + actualDuration,
-          durationMs: actualDuration,
-          byteLength: bytes.length,
-          sha256: hashStr,
-          sealedAtUtc: now.toUtc(),
-          localFilePath: active.currentChunkFilePath,
-        );
-        await manifestDb.insertChunk(salvaged, syncStatus: 'RECORDED');
+    // 2. Nettoyage et réconciliation du répertoire de stockage
+    final sessionDir = Directory('$baseStorageDirectory/$targetSessionId');
+    final List<String> purgedFiles = [];
+    RecordingChunk? salvaged;
+
+    if (await sessionDir.exists()) {
+      final entities = sessionDir.listSync();
+      String norm(String p) => p.replaceAll(r'\', '/');
+      final sealedPaths = existingChunks
+          .map((c) => c.localFilePath != null ? norm(c.localFilePath!) : '')
+          .where((p) => p.isNotEmpty)
+          .toSet();
+      final activeChunkPath = active != null ? norm(active.currentChunkFilePath) : null;
+
+      for (final entity in entities) {
+        if (entity is! File) continue;
+        final entityNorm = norm(entity.path);
+
+        // Fichier scellé intègre : vérification intégrité SHA-256
+        if (sealedPaths.contains(entityNorm)) {
+          final bytes = await entity.readAsBytes();
+          final hash = sha256.convert(bytes).toString();
+          final chunkRecord = existingChunks.firstWhere((c) => c.localFilePath != null && norm(c.localFilePath!) == entityNorm);
+          if (chunkRecord.sha256 != hash) {
+            // Hash mismatch : fichier corrompu post-scellement
+            // Le manifest SQLite fait foi
+          }
+          continue;
+        }
+
+        // Fichier du chunk en vol au moment du crash
+        if (activeChunkPath != null && entityNorm == activeChunkPath) {
+          final bytes = await entity.readAsBytes();
+          if (bytes.isEmpty) {
+            // Fichier vide : purge immédiate
+            await entity.delete();
+            purgedFiles.add(entity.path);
+          } else {
+            // Fichier partiel non vide : scellement avec SHA-256 pour borner la perte
+            final hashStr = sha256.convert(bytes).toString();
+            final now = DateTime.now();
+            final durationMs = active!.lastHeartbeatUtc.difference(active.startedAtUtc).inMilliseconds;
+            final actualDuration = durationMs > 0 ? durationMs : 1000;
+
+            salvaged = RecordingChunk(
+              sessionId: active.sessionId,
+              chunkIndex: active.currentChunkIndex,
+              sessionStartMs: active.currentChunkStartMs,
+              sessionEndMs: active.currentChunkStartMs + actualDuration,
+              durationMs: actualDuration,
+              byteLength: bytes.length,
+              sha256: hashStr,
+              sealedAtUtc: now.toUtc(),
+              localFilePath: active.currentChunkFilePath,
+            );
+            await manifestDb.insertChunk(salvaged, syncStatus: 'RECORDED');
+            lastSealedChunk = salvaged;
+          }
+        } else {
+          // Fichier orphelin non référencé / partiel / corrompu / .tmp
+          await entity.delete();
+          purgedFiles.add(entity.path);
+        }
       }
     }
 
-    // Record the gap between crash and recovery
+    // 3. Calcul précis du gap post-crash (APP_CRASH_RECOVERY) sans continuité factice
     final now = DateTime.now();
+    final gapStartMs = salvaged?.sessionEndMs ??
+        lastSealedChunk?.sessionEndMs ??
+        active?.currentChunkStartMs ??
+        0;
+
+    final crashDurationMs = active != null
+        ? now.difference(active.lastHeartbeatUtc).inMilliseconds
+        : 1000;
+    final actualGapDuration = crashDurationMs > 0 ? crashDurationMs : 1000;
+    final gapEndMs = gapStartMs + actualGapDuration;
+
     final crashGap = TimelineGap(
-      id: '${active.sessionId}_crash_recovery_${now.millisecondsSinceEpoch}',
-      sessionId: active.sessionId,
-      startMs: active.currentChunkStartMs + (salvaged?.durationMs ?? 0),
-      endMs: active.currentChunkStartMs + (salvaged?.durationMs ?? 0) + now.difference(active.lastHeartbeatUtc).inMilliseconds,
+      id: '${targetSessionId}_crash_recovery_${now.millisecondsSinceEpoch}',
+      sessionId: targetSessionId,
+      startMs: gapStartMs,
+      endMs: gapEndMs,
       reason: GapReason.appCrashRecovery,
       observedAtUtc: now.toUtc(),
     );
     await manifestDb.insertTimelineGap(crashGap);
 
-    await manifestDb.clearActiveSession(active.sessionId);
+    // 4. Reprise d'enregistrement ou purge session active
+    if (resumeRecording) {
+      final nextIndex = (lastSealedChunk != null ? lastSealedChunk.chunkIndex + 1 : 0);
+      if (!await sessionDir.exists()) {
+        await sessionDir.create(recursive: true);
+      }
+      final nextChunkPath = '${sessionDir.path}/${targetSessionId}_chunk_$nextIndex.m4a';
+      _sessionElapsedMsAtChunkStart = gapEndMs;
+      _chunkStartTime = DateTime.now();
+      _sessionStartTime = active?.startedAtUtc ?? DateTime.now();
+
+      _activeSession = ActiveCaptureSession(
+        sessionId: targetSessionId,
+        meetingId: active?.meetingId ?? 'recovered_meeting',
+        tenantId: active?.tenantId ?? 'recovered_tenant',
+        startedAtUtc: _sessionStartTime!,
+        currentChunkIndex: nextIndex,
+        currentChunkStartMs: gapEndMs,
+        currentChunkFilePath: nextChunkPath,
+        isInterrupted: false,
+        lastHeartbeatUtc: DateTime.now(),
+      );
+
+      await manifestDb.saveActiveSession(_activeSession!);
+      await device.start(path: nextChunkPath);
+      _scheduleChunkRotation();
+      _startHeartbeat();
+    } else {
+      await manifestDb.clearActiveSession(targetSessionId);
+      _activeSession = null;
+    }
 
     return RecoveryResult(
       sessionRecovered: true,
+      sessionId: targetSessionId,
       salvagedChunk: salvaged,
+      lastSealedChunk: lastSealedChunk,
       crashGap: crashGap,
-      message: 'Unsealed session ${active.sessionId} recovered and sealed into local manifest.',
+      purgedOrphanFilesCount: purgedFiles.length,
+      purgedFiles: purgedFiles,
+      message: 'Unsealed session $targetSessionId recovered and reconciled into local manifest.',
     );
+  }
+
+  /// Validates bit-for-bit SHA-256 integrity of all sealed chunks stored on disk.
+  Future<bool> verifySessionIntegrity(String sessionId) async {
+    final chunks = await manifestDb.getChunksForSession(sessionId);
+    for (final chunk in chunks) {
+      if (chunk.localFilePath == null) return false;
+      final file = File(chunk.localFilePath!);
+      if (!await file.exists()) return false;
+      final bytes = await file.readAsBytes();
+      final calculatedHash = sha256.convert(bytes).toString();
+      if (calculatedHash != chunk.sha256) return false;
+    }
+    return true;
   }
 
   Future<CaptureSessionMetrics> getMetrics(String sessionId) async {

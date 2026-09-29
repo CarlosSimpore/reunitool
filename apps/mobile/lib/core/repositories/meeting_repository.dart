@@ -1,5 +1,6 @@
 import '../models/models.dart';
 import '../services/resilient_capture_engine.dart';
+import '../storage/local_manifest_database.dart';
 
 abstract class MeetingRepository {
   Future<List<Organization>> getOrganizations();
@@ -25,6 +26,11 @@ abstract class MeetingRepository {
   Stream<bool>? get onInterruptionChanged;
   Future<RecordingChunk?> simulateInterruption(GapReason reason);
   Future<TimelineGap?> resumeAfterInterruption();
+
+  // Ticket 4.3: Crash Recovery & Operational Reconciliation
+  Future<ActiveCaptureSession?> checkPendingCrashRecovery();
+  Future<RecoveryResult> recoverAndResumeSession(String sessionId);
+  Future<RecoveryResult> recoverAndConcludeSession(String sessionId);
 
   Future<void> dispose();
 }

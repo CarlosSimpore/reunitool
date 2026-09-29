@@ -278,6 +278,41 @@ class LocalManifestDatabase {
     )).toList();
   }
 
+  Future<RecordingChunk?> getLastSealedChunk(String sessionId) async {
+    final db = _ensureDb();
+    final rows = await db.query(
+      'local_chunks',
+      where: 'session_id = ?',
+      whereArgs: [sessionId],
+      orderBy: 'chunk_index DESC',
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    final r = rows.first;
+    return RecordingChunk(
+      sessionId: r['session_id'] as String,
+      chunkIndex: r['chunk_index'] as int,
+      sessionStartMs: r['session_start_ms'] as int,
+      sessionEndMs: r['session_end_ms'] as int,
+      durationMs: r['duration_ms'] as int,
+      byteLength: r['byte_length'] as int,
+      sha256: r['sha256'] as String,
+      sealedAtUtc: DateTime.parse(r['sealed_at_utc'] as String),
+      localFilePath: (r['local_file_path'] as String?)?.isNotEmpty == true
+          ? r['local_file_path'] as String
+          : null,
+    );
+  }
+
+  Future<void> deleteChunk(String sessionId, int chunkIndex) async {
+    final db = _ensureDb();
+    await db.delete(
+      'local_chunks',
+      where: 'session_id = ? AND chunk_index = ?',
+      whereArgs: [sessionId, chunkIndex],
+    );
+  }
+
   Future<void> saveActiveSession(ActiveCaptureSession session) async {
     final db = _ensureDb();
     await db.insert(
@@ -391,6 +426,17 @@ class LocalManifestDatabase {
       where: 'id = ?',
       whereArgs: [sessionId],
     );
+  }
+
+  Future<List<MeetingSession>> getUnconcludedMeetingSessions() async {
+    final db = _ensureDb();
+    final rows = await db.query(
+      'meeting_sessions',
+      where: 'status = ?',
+      whereArgs: [MeetingSessionStatus.active.toSerializedString()],
+      orderBy: 'started_at_utc DESC',
+    );
+    return rows.map(_mapRowToMeetingSession).toList();
   }
 
   MeetingSession _mapRowToMeetingSession(Map<String, dynamic> r) {

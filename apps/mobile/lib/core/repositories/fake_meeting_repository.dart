@@ -8,6 +8,7 @@ import 'meeting_repository.dart';
 class FakeMeetingRepository implements MeetingRepository {
   final bool simulateEmpty;
   final bool simulateOfflineManifest;
+  final bool simulatePendingCrash;
   final LocalManifestDatabase? manifestDb;
   final AudioCaptureDevice? audioCaptureDevice;
   final String? baseStorageDirectory;
@@ -16,17 +17,36 @@ class FakeMeetingRepository implements MeetingRepository {
   ResilientCaptureEngine? _captureEngine;
   bool _mockIsInterrupted = false;
   GapReason? _mockInterruptionReason;
+  ActiveCaptureSession? _mockPendingCrashSession;
   final List<TimelineGap> _mockGaps = [];
   final StreamController<bool> _mockInterruptionController = StreamController<bool>.broadcast();
 
   FakeMeetingRepository({
     this.simulateEmpty = false,
     this.simulateOfflineManifest = false,
+    this.simulatePendingCrash = false,
     this.manifestDb,
     this.audioCaptureDevice,
     this.baseStorageDirectory,
     this.chunkDuration = const Duration(seconds: 60),
+    ActiveCaptureSession? initialCrashSession,
   }) {
+    if (initialCrashSession != null) {
+      _mockPendingCrashSession = initialCrashSession;
+    } else if (simulatePendingCrash) {
+      _mockPendingCrashSession = ActiveCaptureSession(
+        sessionId: 'sess-crash-simulated-001',
+        meetingId: 'mtg-101',
+        tenantId: 'org-001',
+        startedAtUtc: DateTime.now().subtract(const Duration(minutes: 5)),
+        currentChunkIndex: 2,
+        currentChunkStartMs: 120000,
+        currentChunkFilePath: 'build/local_audio_storage/sess-crash-simulated-001/sess-crash-simulated-001_chunk_2.m4a',
+        isInterrupted: false,
+        lastHeartbeatUtc: DateTime.now().subtract(const Duration(minutes: 1)),
+      );
+    }
+
     if (manifestDb != null && audioCaptureDevice != null) {
       _captureEngine = ResilientCaptureEngine(
         device: audioCaptureDevice!,
@@ -463,6 +483,111 @@ class FakeMeetingRepository implements MeetingRepository {
     _mockInterruptionReason = null;
     _mockInterruptionController.add(false);
     return gap;
+  }
+
+  // Ticket 4.3: Crash Recovery & Operational Reconciliation
+  void setPendingCrashSession(ActiveCaptureSession? session) {
+    _mockPendingCrashSession = session;
+  }
+
+  @override
+  Future<ActiveCaptureSession?> checkPendingCrashRecovery() async {
+    if (_mockPendingCrashSession != null) {
+      return _mockPendingCrashSession;
+    }
+    if (manifestDb != null) {
+      final active = await manifestDb!.getActiveSession();
+      if (active != null) {
+        return active;
+      }
+      final unconcluded = await manifestDb!.getUnconcludedMeetingSessions();
+      if (unconcluded.isNotEmpty) {
+        final first = unconcluded.first;
+        return ActiveCaptureSession(
+          sessionId: first.id,
+          meetingId: first.meetingId,
+          tenantId: first.tenantId,
+          startedAtUtc: first.startedAt,
+          currentChunkIndex: 0,
+          currentChunkStartMs: 0,
+          currentChunkFilePath: '${baseStorageDirectory ?? "build/local_audio_storage"}/${first.id}/${first.id}_chunk_0.m4a',
+          isInterrupted: false,
+          lastHeartbeatUtc: first.updatedAt,
+        );
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<RecoveryResult> recoverAndResumeSession(String sessionId) async {
+    _mockPendingCrashSession = null;
+    if (_captureEngine != null) {
+      final result = await _captureEngine!.recoverUnsealedSessionOnStartup(resumeRecording: true);
+      if (_captureEngine!.activeSession != null) {
+        final active = _captureEngine!.activeSession!;
+        _activeSessionByMeetingId[active.meetingId] = active.sessionId;
+      }
+      return result;
+    }
+
+    final now = DateTime.now().toUtc();
+    final gap = TimelineGap(
+      id: '${sessionId}_crash_gap_${now.millisecondsSinceEpoch}',
+      sessionId: sessionId,
+      startMs: 12000,
+      endMs: 15000,
+      reason: GapReason.appCrashRecovery,
+      observedAtUtc: now,
+    );
+    _mockGaps.add(gap);
+    if (manifestDb != null) {
+      await manifestDb!.insertTimelineGap(gap);
+      await manifestDb!.clearActiveSession(sessionId);
+    }
+    return RecoveryResult(
+      sessionRecovered: true,
+      sessionId: sessionId,
+      crashGap: gap,
+      message: 'Mock crash session recovered and resumed.',
+    );
+  }
+
+  @override
+  Future<RecoveryResult> recoverAndConcludeSession(String sessionId) async {
+    _mockPendingCrashSession = null;
+    RecoveryResult result;
+    if (_captureEngine != null) {
+      result = await _captureEngine!.recoverUnsealedSessionOnStartup(resumeRecording: false);
+    } else {
+      final now = DateTime.now().toUtc();
+      final gap = TimelineGap(
+        id: '${sessionId}_crash_gap_${now.millisecondsSinceEpoch}',
+        sessionId: sessionId,
+        startMs: 12000,
+        endMs: 15000,
+        reason: GapReason.appCrashRecovery,
+        observedAtUtc: now,
+      );
+      _mockGaps.add(gap);
+      if (manifestDb != null) {
+        await manifestDb!.insertTimelineGap(gap);
+        await manifestDb!.clearActiveSession(sessionId);
+      }
+      result = RecoveryResult(
+        sessionRecovered: true,
+        sessionId: sessionId,
+        crashGap: gap,
+        message: 'Mock crash session recovered and concluded.',
+      );
+    }
+
+    if (_sessionsById.containsKey(sessionId) || manifestDb != null) {
+      try {
+        await concludeSession(sessionId);
+      } catch (_) {}
+    }
+    return result;
   }
 
   @override
