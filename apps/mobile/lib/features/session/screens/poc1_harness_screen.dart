@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/models/models.dart';
+import '../../../core/services/device_health_service.dart';
+import '../../../core/services/fake_device_health_service.dart';
 import '../../../core/services/media_sync_backend.dart';
 import '../../../core/services/resilient_capture_engine.dart';
 import '../../../core/services/resumable_chunk_sync_engine.dart';
@@ -10,11 +12,15 @@ import '../../../core/theme/app_theme.dart';
 class POC1CaptureHarnessScreen extends StatefulWidget {
   final ResilientCaptureEngine engine;
   final LocalManifestDatabase manifestDb;
+  final DeviceHealthService? deviceHealthService;
+  final bool autoRefresh;
 
   const POC1CaptureHarnessScreen({
     super.key,
     required this.engine,
     required this.manifestDb,
+    this.deviceHealthService,
+    this.autoRefresh = true,
   });
 
   @override
@@ -32,15 +38,38 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
   bool _isAirplaneModeSimulated = false;
   bool _isSyncing = false;
 
+  // Ticket 4.5: Device Health & Safeguard state
+  late final DeviceHealthService _deviceHealthService;
+  StreamSubscription<DeviceHealthSnapshot>? _healthSub;
+  StreamSubscription<HardwareSafeguardStatus>? _safeguardSub;
+  DeviceHealthSnapshot? _healthSnapshot;
+  HardwareSafeguardStatus _safeguardStatus = HardwareSafeguardStatus.nominal;
+
   @override
   void initState() {
     super.initState();
+    _deviceHealthService = widget.deviceHealthService ??
+        widget.engine.deviceHealthService ??
+        FakeDeviceHealthService();
+    _healthSnapshot = _deviceHealthService.currentSnapshot;
+    _safeguardStatus = _deviceHealthService.currentSafeguardStatus;
+    _healthSub = _deviceHealthService.onHealthChanged.listen((snap) {
+      if (mounted) setState(() => _healthSnapshot = snap);
+    });
+    _safeguardSub = _deviceHealthService.onSafeguardStatusChanged.listen((status) {
+      if (mounted) setState(() => _safeguardStatus = status);
+    });
+
     _checkStartupRecovery();
-    _refreshTimer = Timer.periodic(const Duration(seconds: 1), (_) => _refreshData());
+    if (widget.autoRefresh) {
+      _refreshTimer = Timer.periodic(const Duration(seconds: 1), (_) => _refreshData());
+    }
   }
 
   @override
   void dispose() {
+    _healthSub?.cancel();
+    _safeguardSub?.cancel();
     _refreshTimer?.cancel();
     super.dispose();
   }
@@ -121,14 +150,55 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
       await widget.engine.stopCapture();
       await _refreshData();
     } else {
+      if (_safeguardStatus == HardwareSafeguardStatus.blocked) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Démarrage refusé : sécurité matérielle critique (${_healthSnapshot?.activeIssues.join(" ; ") ?? "Seuils franchis"}).',
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+              ),
+              backgroundColor: AppTheme.statusRed,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+            ),
+          );
+        }
+        return;
+      }
+
       _activeSessionId = 'session_poc1_${DateTime.now().millisecondsSinceEpoch}';
-      await widget.engine.startCapture(
-        sessionId: _activeSessionId,
-        meetingId: 'meeting_poc1_test',
-        tenantId: 'tenant_gouv_01',
-        chunkDuration: const Duration(seconds: 60), // POC-1 baseline ~60s
-      );
-      await _refreshData();
+      try {
+        await widget.engine.startCapture(
+          sessionId: _activeSessionId,
+          meetingId: 'meeting_poc1_test',
+          tenantId: 'tenant_gouv_01',
+          chunkDuration: const Duration(seconds: 60), // POC-1 baseline ~60s
+        );
+        await _refreshData();
+      } on DeviceHealthBlockedException catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                e.message,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+              ),
+              backgroundColor: AppTheme.statusRed,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Erreur démarrage : $e', style: const TextStyle(fontSize: 12)),
+              backgroundColor: AppTheme.statusRed,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+            ),
+          );
+        }
+      }
     }
   }
 
@@ -152,11 +222,318 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
     });
   }
 
+  Widget _buildHarnessDeviceHealthCard() {
+    final snap = _healthSnapshot ?? _deviceHealthService.currentSnapshot;
+    final status = _safeguardStatus;
+
+    Color statusColor;
+    IconData statusIcon;
+    String statusLabel;
+
+    switch (status) {
+      case HardwareSafeguardStatus.blocked:
+        statusColor = AppTheme.statusRed;
+        statusIcon = Icons.gpp_bad_outlined;
+        statusLabel = 'BLOQUÉ (CRITIQUE)';
+        break;
+      case HardwareSafeguardStatus.warning:
+        statusColor = AppTheme.statusAmber;
+        statusIcon = Icons.warning_amber_rounded;
+        statusLabel = 'AVERTISSEMENT';
+        break;
+      case HardwareSafeguardStatus.recovered:
+        statusColor = AppTheme.statusGreen;
+        statusIcon = Icons.check_circle_outline;
+        statusLabel = 'RÉTABLI';
+        break;
+      case HardwareSafeguardStatus.nominal:
+        statusColor = AppTheme.statusGreen;
+        statusIcon = Icons.verified_user_outlined;
+        statusLabel = 'NOMINAL';
+        break;
+    }
+
+    final storageColor = snap.isStorageCritical
+        ? AppTheme.statusRed
+        : (snap.isStorageWarning ? AppTheme.statusAmber : AppTheme.statusGreen);
+
+    final batteryColor = snap.isBatteryCritical
+        ? AppTheme.statusRed
+        : (snap.isBatteryWarning ? AppTheme.statusAmber : AppTheme.statusGreen);
+
+    return Card(
+      key: const Key('card_harness_device_health'),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(4),
+        side: BorderSide(color: statusColor.withValues(alpha: 0.35)),
+      ),
+      color: statusColor.withValues(alpha: 0.04),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(statusIcon, color: statusColor, size: 16),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'SANTÉ MATÉRIELLE (TICKET 4.5)',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                ),
+                Container(
+                  key: const Key('badge_harness_safeguard_status'),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(3),
+                    border: Border.all(color: statusColor.withValues(alpha: 0.35)),
+                  ),
+                  child: Text(
+                    statusLabel,
+                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: statusColor),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+
+            // Storage Row
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Stockage libre : ${snap.freeStorageMb < 1024 ? "${snap.freeStorageMb.toStringAsFixed(1)} Mo" : "${snap.freeStorageGb.toStringAsFixed(1)} Go"}',
+                  style: TextStyle(fontSize: 11, color: storageColor, fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  snap.isStorageCritical
+                      ? '< 150 Mo (Critique)'
+                      : (snap.isStorageWarning ? '< 500 Mo (Alerte)' : 'OK'),
+                  style: TextStyle(fontSize: 10, color: storageColor),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(
+                key: const Key('gauge_harness_storage'),
+                value: snap.freeStorageBytes <= 0
+                    ? 0.0
+                    : (snap.freeStorageBytes / (snap.totalStorageBytes > 0 ? snap.totalStorageBytes : 1)).clamp(0.0, 1.0),
+                minHeight: 5,
+                backgroundColor: AppTheme.surfaceSubtle,
+                valueColor: AlwaysStoppedAnimation<Color>(storageColor),
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // Battery Row
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Batterie : ${snap.batteryPercentage}% ${snap.isCharging ? "(Secteur)" : "(Sur batterie)"}',
+                  style: TextStyle(fontSize: 11, color: batteryColor, fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  snap.isBatteryCritical
+                      ? '≤ 5% (Critique)'
+                      : (snap.isBatteryWarning ? '≤ 15% (Alerte)' : 'OK'),
+                  style: TextStyle(fontSize: 10, color: batteryColor),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(
+                key: const Key('gauge_harness_battery'),
+                value: snap.batteryLevel.clamp(0.0, 1.0),
+                minHeight: 5,
+                backgroundColor: AppTheme.surfaceSubtle,
+                valueColor: AlwaysStoppedAnimation<Color>(batteryColor),
+              ),
+            ),
+
+            if (status == HardwareSafeguardStatus.blocked) ...[
+              const SizedBox(height: 8),
+              Container(
+                key: const Key('banner_harness_safeguard_blocked'),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppTheme.statusRed.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: AppTheme.statusRed.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.block, size: 14, color: AppTheme.statusRed),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'CAPTATION BLOQUÉE : ${snap.activeIssues.join(" ; ")}',
+                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.statusRed),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else if (status == HardwareSafeguardStatus.warning) ...[
+              const SizedBox(height: 8),
+              Container(
+                key: const Key('banner_harness_safeguard_warning'),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppTheme.statusAmber.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: AppTheme.statusAmber.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.warning_amber_rounded, size: 14, color: AppTheme.statusAmber),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'AVERTISSEMENT RESSOURCES : ${snap.activeIssues.join(" ; ")}',
+                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.statusAmber),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else if (status == HardwareSafeguardStatus.recovered) ...[
+              const SizedBox(height: 8),
+              Container(
+                key: const Key('banner_harness_safeguard_recovered'),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppTheme.statusGreen.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: AppTheme.statusGreen.withValues(alpha: 0.4)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.check_circle_outline, size: 14, color: AppTheme.statusGreen),
+                    SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'CONDITIONS RÉTABLIES : Ressources revenues au niveau nominal.',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.statusGreen),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            if (_deviceHealthService is FakeDeviceHealthService) ...[
+              const SizedBox(height: 10),
+              const Divider(),
+              const SizedBox(height: 6),
+              const Text(
+                'INJECTION CONTRÔLÉE (SIMULATEUR)',
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.textSecondary),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  OutlinedButton(
+                    key: const Key('btn_sim_low_storage_warning'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                    ),
+                    onPressed: () {
+                      _deviceHealthService.simulateStoragePressure(400 * 1024 * 1024); // 400 Mo (< 500 Mo)
+                    },
+                    child: const Text('Stockage 400Mo', style: TextStyle(fontSize: 10)),
+                  ),
+                  OutlinedButton(
+                    key: const Key('btn_sim_low_storage_blocked'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                    ),
+                    onPressed: () {
+                      _deviceHealthService.simulateStoragePressure(100 * 1024 * 1024); // 100 Mo (< 150 Mo)
+                    },
+                    child: const Text('Stockage 100Mo', style: TextStyle(fontSize: 10)),
+                  ),
+                  OutlinedButton(
+                    key: const Key('btn_sim_low_battery_warning'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                    ),
+                    onPressed: () {
+                      _deviceHealthService.simulateBatteryPressure(0.12, isCharging: false); // 12%
+                    },
+                    child: const Text('Batterie 12%', style: TextStyle(fontSize: 10)),
+                  ),
+                  OutlinedButton(
+                    key: const Key('btn_sim_low_battery_blocked'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                    ),
+                    onPressed: () {
+                      _deviceHealthService.simulateBatteryPressure(0.04, isCharging: false); // 4%
+                    },
+                    child: const Text('Batterie 4%', style: TextStyle(fontSize: 10)),
+                  ),
+                  OutlinedButton(
+                    key: const Key('btn_sim_plug_charger'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                    ),
+                    onPressed: () {
+                      final current = _deviceHealthService.currentSnapshot;
+                      _deviceHealthService.updateHealth(isCharging: !current.isCharging);
+                    },
+                    child: Text(
+                      snap.isCharging ? 'Débrancher' : 'Brancher Secteur',
+                      style: const TextStyle(fontSize: 10),
+                    ),
+                  ),
+                  OutlinedButton(
+                    key: const Key('btn_sim_restore_nominal'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                    ),
+                    onPressed: () {
+                      _deviceHealthService.simulateNominalConditions();
+                    },
+                    child: const Text('Rétablir Nominal', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final active = widget.engine.activeSession;
     final isRecording = widget.engine.isRecording;
     final isInterrupted = widget.engine.isInterrupted;
+    final isBlocked = !isRecording && !isInterrupted && _safeguardStatus == HardwareSafeguardStatus.blocked;
 
     return Scaffold(
       appBar: AppBar(
@@ -224,6 +601,10 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
             ),
             const SizedBox(height: 16),
 
+            // Card Santé Matérielle et Garde-fous (Ticket 4.5)
+            _buildHarnessDeviceHealthCard(),
+            const SizedBox(height: 16),
+
             // Control Buttons Panel
             const Text(
               'COMMANDES DE TEST POC-1',
@@ -239,24 +620,25 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
               children: [
                 Expanded(
                   child: ElevatedButton.icon(
+                    key: const Key('btn_harness_toggle_capture'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: isRecording || isInterrupted
                           ? AppTheme.statusRed
-                          : AppTheme.primaryNavy,
-                      foregroundColor: Colors.white,
+                          : (isBlocked ? AppTheme.surfaceSubtle : AppTheme.primaryNavy),
+                      foregroundColor: isBlocked ? AppTheme.textMuted : Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(4),
                       ),
                     ),
-                    onPressed: _toggleStartStop,
+                    onPressed: isBlocked ? null : _toggleStartStop,
                     icon: Icon(
-                      isRecording || isInterrupted ? Icons.stop : Icons.play_arrow,
+                      isRecording || isInterrupted ? Icons.stop : (isBlocked ? Icons.block : Icons.play_arrow),
                       size: 18,
                     ),
                     label: Text(
                       isRecording || isInterrupted
                           ? 'Arrêter & Sceller'
-                          : 'Démarrer Capture (~60s)',
+                          : (isBlocked ? 'Captation Bloquée (Sûreté)' : 'Démarrer Capture (~60s)'),
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                     ),
                   ),

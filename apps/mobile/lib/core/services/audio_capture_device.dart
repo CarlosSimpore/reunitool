@@ -77,7 +77,7 @@ class RealAudioCaptureDevice implements AudioCaptureDevice {
 
   @override
   Future<void> dispose() async {
-    await _interruptionController.close();
+    _interruptionController.close();
     await _recorder.dispose();
   }
 }
@@ -204,6 +204,6 @@ class SimulatedAudioDevice implements AudioCaptureDevice {
     _byteWriterTimer?.cancel();
     _recording = false;
     _isInterrupted = false;
-    await _interruptionController.close();
+    _interruptionController.close();
   }
 }

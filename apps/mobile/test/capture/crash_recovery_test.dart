@@ -60,7 +60,13 @@ void main() {
       );
 
       // Laisser tourner pour sceller au moins 2 chunks (0 et 1)
-      await Future.delayed(const Duration(milliseconds: 400));
+      int waitLoops = 0;
+      while (waitLoops < 25) {
+        final existing = await manifestDb1.getChunksForSession(sessionId);
+        if (existing.length >= 2) break;
+        await Future.delayed(const Duration(milliseconds: 50));
+        waitLoops++;
+      }
 
       // Phase 2: Arrêt brutal du processus / crash OS (simulate kill -9)
       // Ni stopCapture() ni concludeSession() ne sont appelés

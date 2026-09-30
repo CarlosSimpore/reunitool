@@ -1,6 +1,8 @@
 import 'dart:async';
 import '../models/models.dart';
 import '../services/audio_capture_device.dart';
+import '../services/device_health_service.dart';
+import '../services/fake_device_health_service.dart';
 import '../services/media_sync_backend.dart';
 import '../services/resilient_capture_engine.dart';
 import '../services/resumable_chunk_sync_engine.dart';
@@ -29,6 +31,10 @@ class FakeMeetingRepository implements MeetingRepository {
       StreamController<SessionSyncProgress>.broadcast();
 
   final bool simulateChunkSync;
+  final DeviceHealthService _deviceHealthService;
+
+  @override
+  DeviceHealthService get deviceHealthService => _deviceHealthService;
 
   ResumableChunkSyncEngine? get syncEngine => _syncEngine;
   MediaSyncBackend? get syncBackend => mediaSyncBackend;
@@ -44,7 +50,8 @@ class FakeMeetingRepository implements MeetingRepository {
     this.chunkDuration = const Duration(seconds: 60),
     this.mediaSyncBackend,
     ActiveCaptureSession? initialCrashSession,
-  }) {
+    DeviceHealthService? deviceHealthService,
+  }) : _deviceHealthService = deviceHealthService ?? FakeDeviceHealthService() {
     if (simulateChunkSync) {
       _mockSyncProgress = SessionSyncProgress(
         sessionId: 'sess-mock-sync-001',
@@ -82,6 +89,7 @@ class FakeMeetingRepository implements MeetingRepository {
         device: audioCaptureDevice!,
         manifestDb: manifestDb!,
         baseStorageDirectory: baseStorageDirectory ?? 'build/local_audio_storage',
+        deviceHealthService: _deviceHealthService,
       );
     }
 
@@ -224,6 +232,19 @@ class FakeMeetingRepository implements MeetingRepository {
     final meetingIndex = orgMeetings.indexWhere((m) => m.id == command.meetingId);
     if (meetingIndex == -1) {
       throw ArgumentError('Réunion introuvable pour ce tenant: ${command.meetingId}');
+    }
+
+    // 3b. Règle de sûreté stricte : blocage immédiat de tout démarrage si l'appareil est en état critique (Ticket 4.5)
+    if (_deviceHealthService.isBlocked) {
+      final issuesSummary = _deviceHealthService.activeIssues.isNotEmpty
+          ? _deviceHealthService.activeIssues.join(' ; ')
+          : 'Stockage ou batterie sous les seuils de sûreté critiques';
+      throw DeviceHealthBlockedException(
+        'Démarrage refusé : sécurité matérielle critique ($issuesSummary). Veuillez libérer du stockage ou brancher l\'appareil.',
+        status: _deviceHealthService.currentSafeguardStatus,
+        issues: _deviceHealthService.activeIssues,
+        snapshot: _deviceHealthService.currentSnapshot,
+      );
     }
 
     // 4. Idempotence exacte : même clé d'idempotence = même résultat garanti sans duplication
@@ -744,6 +765,7 @@ class FakeMeetingRepository implements MeetingRepository {
     if (manifestDb != null) {
       await manifestDb!.close();
     }
+    _deviceHealthService.dispose();
   }
 }
 

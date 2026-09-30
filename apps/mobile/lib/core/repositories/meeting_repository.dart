@@ -1,4 +1,5 @@
 import '../models/models.dart';
+import '../services/device_health_service.dart';
 import '../services/resilient_capture_engine.dart';
 import '../storage/local_manifest_database.dart';
 
@@ -39,6 +40,9 @@ abstract class MeetingRepository {
   Future<int> purgeVerifiedChunks(String sessionId);
   Future<bool> purgeChunkLocalFile(String sessionId, int chunkIndex);
   Future<List<LocalChunkRecord>> getSessionChunkRecords(String sessionId);
+
+  // Ticket 4.5: Low storage & battery safeguard states
+  DeviceHealthService get deviceHealthService;
 
   Future<void> dispose();
 }

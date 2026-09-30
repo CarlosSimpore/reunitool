@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import '../models/contracts/media_asset.dart';
 import '../models/contracts/timeline.dart';
+import '../models/device_health.dart';
 import '../storage/local_manifest_database.dart';
 import 'audio_capture_device.dart';
+import 'device_health_service.dart';
 
 class CaptureSessionMetrics {
   final String sessionId;
@@ -80,7 +82,10 @@ class ResilientCaptureEngine {
   bool _isRotating = false;
   bool _isStopping = false;
 
+  final DeviceHealthService? deviceHealthService;
+
   StreamSubscription<AudioInterruptionEvent>? _deviceInterruptionSubscription;
+  StreamSubscription<HardwareSafeguardStatus>? _safeguardSubscription;
   final StreamController<bool> _interruptionStateController =
       StreamController<bool>.broadcast();
 
@@ -88,9 +93,12 @@ class ResilientCaptureEngine {
     required this.device,
     required this.manifestDb,
     required this.baseStorageDirectory,
+    this.deviceHealthService,
   }) {
     _deviceInterruptionSubscription =
         device.onInterruption.listen(_onDeviceInterruptionEvent);
+    _safeguardSubscription =
+        deviceHealthService?.onSafeguardStatusChanged.listen(_onSafeguardStatusChanged);
   }
 
   Future<void> _onDeviceInterruptionEvent(AudioInterruptionEvent event) async {
@@ -99,6 +107,15 @@ class ResilientCaptureEngine {
       await handleInterruptionStart(event.reason);
     } else {
       await handleInterruptionResume();
+    }
+  }
+
+  Future<void> _onSafeguardStatusChanged(HardwareSafeguardStatus status) async {
+    if (status == HardwareSafeguardStatus.blocked &&
+        _activeSession != null &&
+        !_isStopping &&
+        !isInterrupted) {
+      await handleInterruptionStart(GapReason.osInterruption);
     }
   }
 
@@ -117,6 +134,18 @@ class ResilientCaptureEngine {
   }) async {
     if (_activeSession != null) {
       throw StateError('A capture session is already in progress.');
+    }
+
+    if (deviceHealthService != null && deviceHealthService!.isBlocked) {
+      final issuesSummary = deviceHealthService!.activeIssues.isNotEmpty
+          ? deviceHealthService!.activeIssues.join(' ; ')
+          : 'Stockage ou batterie critique';
+      throw DeviceHealthBlockedException(
+        'Démarrage de la captation refusé : conditions matérielles critiques ($issuesSummary).',
+        status: deviceHealthService!.currentSafeguardStatus,
+        issues: deviceHealthService!.activeIssues,
+        snapshot: deviceHealthService!.currentSnapshot,
+      );
     }
 
     final hasPerm = await device.hasPermission();
@@ -305,7 +334,9 @@ class ResilientCaptureEngine {
       lastHeartbeatUtc: now,
     );
     await manifestDb.saveActiveSession(_activeSession!);
-    _interruptionStateController.add(true);
+    if (!_interruptionStateController.isClosed) {
+      _interruptionStateController.add(true);
+    }
 
     return sealedChunk;
   }
@@ -360,7 +391,9 @@ class ResilientCaptureEngine {
 
     _interruptionStartTime = null;
     _currentInterruptionReason = null;
-    _interruptionStateController.add(false);
+    if (!_interruptionStateController.isClosed) {
+      _interruptionStateController.add(false);
+    }
 
     return gap;
   }
@@ -661,7 +694,8 @@ class ResilientCaptureEngine {
     _chunkRotationTimer?.cancel();
     _heartbeatTimer?.cancel();
     await _deviceInterruptionSubscription?.cancel();
-    await _interruptionStateController.close();
+    await _safeguardSubscription?.cancel();
+    _interruptionStateController.close();
     await device.dispose();
   }
 }

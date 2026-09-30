@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 export 'contracts/contracts.dart';
+export 'device_health.dart';
 export 'local_chunk_record.dart';
 
 @immutable

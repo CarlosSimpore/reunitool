@@ -4,6 +4,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../core/models/models.dart';
 import '../../../core/repositories/meeting_repository.dart';
 import '../../../core/services/audio_capture_device.dart';
+import '../../../core/services/device_health_service.dart';
 import '../../../core/services/resilient_capture_engine.dart';
 import '../../../core/storage/local_manifest_database.dart';
 import '../../../core/theme/app_theme.dart';
@@ -17,12 +18,14 @@ class HomeOperationalScreen extends StatefulWidget {
   final MeetingRepository repository;
   final ResilientCaptureEngine? captureEngine;
   final LocalManifestDatabase? manifestDb;
+  final DeviceHealthService? deviceHealthService;
 
   const HomeOperationalScreen({
     super.key,
     required this.repository,
     this.captureEngine,
     this.manifestDb,
+    this.deviceHealthService,
   });
 
   @override
@@ -53,11 +56,20 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
   bool _isSyncing = false;
   String? _lastConcludedSessionId;
 
+  // Ticket 4.5: Low storage & battery safeguard states
+  DeviceHealthService get _effectiveDeviceHealthService =>
+      widget.deviceHealthService ?? widget.repository.deviceHealthService;
+  StreamSubscription<DeviceHealthSnapshot>? _healthSnapshotSub;
+  StreamSubscription<HardwareSafeguardStatus>? _safeguardStatusSub;
+  DeviceHealthSnapshot? _healthSnapshot;
+  HardwareSafeguardStatus _safeguardStatus = HardwareSafeguardStatus.nominal;
+
   @override
   void initState() {
     super.initState();
     _subscribeToInterruptionEvents();
     _subscribeToSyncEvents();
+    _subscribeToSafeguardEvents();
     _loadData();
   }
 
@@ -77,10 +89,31 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
     });
   }
 
+  void _subscribeToSafeguardEvents() {
+    _healthSnapshot = _effectiveDeviceHealthService.currentSnapshot;
+    _safeguardStatus = _effectiveDeviceHealthService.currentSafeguardStatus;
+    _healthSnapshotSub = _effectiveDeviceHealthService.onHealthChanged.listen((snapshot) {
+      if (mounted) {
+        setState(() {
+          _healthSnapshot = snapshot;
+        });
+      }
+    });
+    _safeguardStatusSub = _effectiveDeviceHealthService.onSafeguardStatusChanged.listen((status) {
+      if (mounted) {
+        setState(() {
+          _safeguardStatus = status;
+        });
+      }
+    });
+  }
+
   @override
   void dispose() {
     _interruptionSub?.cancel();
     _syncProgressSub?.cancel();
+    _healthSnapshotSub?.cancel();
+    _safeguardStatusSub?.cancel();
     super.dispose();
   }
 
@@ -237,6 +270,33 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
     // Conservation de la clé d'idempotence pour les réessais / multi-clics
     _currentSessionIdempotencyKey ??= 'idem-${_todayMeeting!.id}-${DateTime.now().millisecondsSinceEpoch}';
 
+    // Ticket 4.5: Vérification pré-vol de sécurité matérielle
+    if (_safeguardStatus == HardwareSafeguardStatus.blocked) {
+      final issuesSummary = _healthSnapshot?.activeIssues.isNotEmpty == true
+          ? _healthSnapshot!.activeIssues.join(' ; ')
+          : 'Capacité de stockage ou batterie sous le seuil critique';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.block, color: Colors.white, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Démarrage refusé : sécurité matérielle critique ($issuesSummary).',
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: AppTheme.statusRed,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        ),
+      );
+      return;
+    }
+
     try {
       final command = StartMeetingCommand(
         meetingId: _todayMeeting!.id,
@@ -273,6 +333,28 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
               ],
             ),
             backgroundColor: AppTheme.primaryNavy,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+    } on DeviceHealthBlockedException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.block, color: Colors.white, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    e.message,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: AppTheme.statusRed,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
           ),
@@ -563,6 +645,8 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                       const SizedBox(height: 16),
                     ],
 
+
+
                     // Carte Synchronisation Résiliente des Chunks (Ticket 4.4)
                     if (_activeSession != null || _lastConcludedSessionId != null || (_syncProgress != null && _syncProgress!.totalChunks > 0)) ...[
                       _buildResumableChunkSyncCard(),
@@ -593,6 +677,11 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
 
                     // Bouton Action Primaire: DÉMARRER MAINTENANT (Rectangulaire, non-pilule)
                     _buildStartNowButton(),
+
+                    const SizedBox(height: 16),
+
+                    // Carte Santé Matérielle et Garde-fous (Ticket 4.5)
+                    _buildDeviceHealthSafeguardCard(),
 
                     const SizedBox(height: 16),
 
@@ -1333,42 +1422,401 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
     );
   }
 
+  Widget _buildDeviceHealthSafeguardCard() {
+    final snapshot = _healthSnapshot ?? _effectiveDeviceHealthService.currentSnapshot;
+    final status = _safeguardStatus;
+
+    Color statusColor;
+    IconData statusIcon;
+    String statusLabel;
+
+    switch (status) {
+      case HardwareSafeguardStatus.blocked:
+        statusColor = AppTheme.statusRed;
+        statusIcon = Icons.gpp_bad_outlined;
+        statusLabel = 'BLOQUÉ (CRITIQUE)';
+        break;
+      case HardwareSafeguardStatus.warning:
+        statusColor = AppTheme.statusAmber;
+        statusIcon = Icons.warning_amber_rounded;
+        statusLabel = 'AVERTISSEMENT';
+        break;
+      case HardwareSafeguardStatus.recovered:
+        statusColor = AppTheme.statusGreen;
+        statusIcon = Icons.check_circle_outline;
+        statusLabel = 'RÉTABLI';
+        break;
+      case HardwareSafeguardStatus.nominal:
+        statusColor = AppTheme.statusGreen;
+        statusIcon = Icons.verified_user_outlined;
+        statusLabel = 'NOMINAL';
+        break;
+    }
+
+    final storageColor = snapshot.isStorageCritical
+        ? AppTheme.statusRed
+        : (snapshot.isStorageWarning ? AppTheme.statusAmber : AppTheme.statusGreen);
+
+    final isBatteryAlert = snapshot.isBatteryCritical || snapshot.isBatteryWarning;
+    final batteryColor = snapshot.isBatteryCritical
+        ? AppTheme.statusRed
+        : (snapshot.isBatteryWarning ? AppTheme.statusAmber : AppTheme.statusGreen);
+
+    return Card(
+      key: const Key('card_device_health_safeguard'),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(6),
+        side: BorderSide(color: statusColor.withValues(alpha: 0.35), width: 1.2),
+      ),
+      color: statusColor.withValues(alpha: 0.04),
+      child: Padding(
+        padding: const EdgeInsets.all(14.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // En-tête avec statut du garde-fou
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Icon(statusIcon, color: statusColor, size: 18),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'SANTÉ MATÉRIELLE & CAPACITÉS',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                          color: AppTheme.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Surveillance continue • Sûreté batterie & stockage',
+                        style: TextStyle(fontSize: 10, color: AppTheme.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  key: const Key('badge_safeguard_status'),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: statusColor.withValues(alpha: 0.4)),
+                  ),
+                  child: Text(
+                    statusLabel,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                      color: statusColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // Jauge Stockage
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.storage_outlined, size: 14, color: storageColor),
+                    const SizedBox(width: 6),
+                    const Text(
+                      'Stockage libre :',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
+                    ),
+                  ],
+                ),
+                Text(
+                  snapshot.freeStorageMb < 1024
+                      ? '${snapshot.freeStorageMb.toStringAsFixed(1)} Mo libres (< 1 Go)'
+                      : '${snapshot.freeStorageGb.toStringAsFixed(1)} Go libres / ${snapshot.totalStorageGb.toStringAsFixed(1)} Go',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: storageColor,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                key: const Key('gauge_device_storage'),
+                value: snapshot.freeStorageBytes <= 0
+                    ? 0.0
+                    : (snapshot.freeStorageBytes / (snapshot.totalStorageBytes > 0 ? snapshot.totalStorageBytes : 1)).clamp(0.0, 1.0),
+                minHeight: 6,
+                backgroundColor: AppTheme.surfaceSubtle,
+                valueColor: AlwaysStoppedAnimation<Color>(storageColor),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Jauge Batterie
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      snapshot.isCharging
+                          ? Icons.battery_charging_full
+                          : (isBatteryAlert ? Icons.battery_alert : Icons.battery_std),
+                      size: 14,
+                      color: batteryColor,
+                    ),
+                    const SizedBox(width: 6),
+                    const Text(
+                      'Niveau batterie :',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
+                    ),
+                  ],
+                ),
+                Text(
+                  '${snapshot.batteryPercentage}% ${snapshot.isCharging ? "(Sur secteur • En charge)" : "(Sur batterie)"}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: batteryColor,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                key: const Key('gauge_device_battery'),
+                value: snapshot.batteryLevel.clamp(0.0, 1.0),
+                minHeight: 6,
+                backgroundColor: AppTheme.surfaceSubtle,
+                valueColor: AlwaysStoppedAnimation<Color>(batteryColor),
+              ),
+            ),
+
+            // Bannières d'alerte contextuelles
+            if (status == HardwareSafeguardStatus.blocked) ...[
+              const SizedBox(height: 12),
+              Container(
+                key: const Key('banner_safeguard_blocked'),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppTheme.statusRed.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: AppTheme.statusRed.withValues(alpha: 0.5)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.gpp_bad_outlined, size: 16, color: AppTheme.statusRed),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'SÉCURITÉ MATÉRIELLE CRITIQUE : ENREGISTREMENT BLOQUÉ',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                              color: AppTheme.statusRed,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ...snapshot.activeIssues.map(
+                      (issue) => Padding(
+                        padding: const EdgeInsets.only(bottom: 2.0),
+                        child: Text(
+                          '• $issue',
+                          style: const TextStyle(fontSize: 11, color: AppTheme.textPrimary, height: 1.2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Règle stricte : démarrage interdit sous 150 Mo ou ≤ 5% batterie (sans chargeur).',
+                      style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: AppTheme.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ] else if (status == HardwareSafeguardStatus.warning) ...[
+              const SizedBox(height: 12),
+              Container(
+                key: const Key('banner_safeguard_warning'),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppTheme.statusAmber.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: AppTheme.statusAmber.withValues(alpha: 0.5)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.warning_amber_rounded, size: 16, color: AppTheme.statusAmber),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'AVERTISSEMENT : CAPACITÉS MATÉRIELLES FAIBLES',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                              color: AppTheme.statusAmber,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ...snapshot.activeIssues.map(
+                      (issue) => Padding(
+                        padding: const EdgeInsets.only(bottom: 2.0),
+                        child: Text(
+                          '• $issue',
+                          style: const TextStyle(fontSize: 11, color: AppTheme.textPrimary, height: 1.2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Seuil d\'alerte : < 500 Mo ou ≤ 15% batterie (sans chargeur). Pensez à brancher l\'appareil.',
+                      style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: AppTheme.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ] else if (status == HardwareSafeguardStatus.recovered) ...[
+              const SizedBox(height: 12),
+              Container(
+                key: const Key('banner_safeguard_recovered'),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppTheme.statusGreen.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: AppTheme.statusGreen.withValues(alpha: 0.5)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.check_circle_outline, size: 16, color: AppTheme.statusGreen),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'CONDITIONS NOMINALES RÉTABLIES : Les ressources matérielles sont à nouveau suffisantes pour enregistrer.',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.statusGreen,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildStartNowButton() {
     final isSessionActive = _activeSession != null && _activeSession!.isActive;
+    final isBlocked = _safeguardStatus == HardwareSafeguardStatus.blocked;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ElevatedButton.icon(
           key: const Key('btn_start_meeting_now'),
-          onPressed: _isInterrupted ? _onResumeAfterInterruption : _onStartMeetingNow,
+          onPressed: isBlocked
+              ? null
+              : (_isInterrupted ? _onResumeAfterInterruption : _onStartMeetingNow),
           icon: Icon(
-            isSessionActive
-                ? (_isInterrupted ? Icons.play_arrow : Icons.sync)
-                : Icons.fiber_manual_record,
-            color: Colors.white,
+            isBlocked
+                ? Icons.block
+                : (isSessionActive
+                    ? (_isInterrupted ? Icons.play_arrow : Icons.sync)
+                    : Icons.fiber_manual_record),
+            color: isBlocked ? AppTheme.textMuted : Colors.white,
             size: 18,
           ),
           label: Text(
-            isSessionActive
-                ? (_isInterrupted ? 'REPRENDRE APRÈS INTERRUPTION' : 'REPRENDRE LA SÉANCE EN COURS')
-                : 'DÉMARRER MAINTENANT',
-            style: const TextStyle(
+            isBlocked
+                ? (isSessionActive ? 'REPRISE BLOQUÉE (RESSOURCES CRITIQUES)' : 'DÉMARRAGE BLOQUÉ (SÉCURITÉ MATÉRIELLE)')
+                : (isSessionActive
+                    ? (_isInterrupted ? 'REPRENDRE APRÈS INTERRUPTION' : 'REPRENDRE LA SÉANCE EN COURS')
+                    : 'DÉMARRER MAINTENANT'),
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.8,
-              color: Colors.white,
+              color: isBlocked ? AppTheme.textMuted : Colors.white,
             ),
           ),
           style: ElevatedButton.styleFrom(
             backgroundColor: isSessionActive
                 ? (_isInterrupted ? const Color(0xFFD97706) : AppTheme.primaryNavy)
                 : AppTheme.statusRed,
+            disabledBackgroundColor: AppTheme.surfaceSubtle,
+            disabledForegroundColor: AppTheme.textMuted,
             padding: const EdgeInsets.symmetric(vertical: 16),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
           ),
         ),
-        if (isSessionActive) ...[
+        if (isBlocked) ...[
+          const SizedBox(height: 6),
+          Container(
+            key: const Key('text_start_blocked_reason'),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppTheme.statusRed.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: AppTheme.statusRed.withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.info_outline, size: 14, color: AppTheme.statusRed),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Démarrage impossible : batterie critique (≤ 5%) ou stockage critique (< 150 Mo). Libérez de l\'espace ou branchez le chargeur.',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.statusRed,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (isSessionActive && !isBlocked) ...[
           const SizedBox(height: 8),
           OutlinedButton.icon(
             key: const Key('btn_conclude_session'),
