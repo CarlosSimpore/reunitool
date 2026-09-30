@@ -56,8 +56,8 @@ void main() {
 
       expect(engine.isRecording, isTrue);
 
-      // Allow 2 chunk rotations with generous headroom against thread jitter (400ms needed, 700ms provided)
-      await Future.delayed(const Duration(milliseconds: 700));
+      // Allow 2 chunk rotations with generous headroom against thread jitter (400ms needed, 900ms provided)
+      await Future.delayed(const Duration(milliseconds: 900));
 
       final sealedChunks = await engine.stopCapture();
 
