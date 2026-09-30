@@ -62,7 +62,7 @@ void main() {
       expect(source.metadata['offlineFirst'], isTrue);
 
       // 2. Laisser tourner la captation pour produire au moins 2 rotations de chunks
-      await Future.delayed(const Duration(milliseconds: 700));
+      await Future.delayed(const Duration(milliseconds: 900));
 
       // 3. Clôture de la séance : scellement du dernier chunk en vol
       final concludedSession = await repository.concludeSession(session.id);

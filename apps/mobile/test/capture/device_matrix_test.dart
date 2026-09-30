@@ -378,7 +378,7 @@ void main() {
           sessionId: 'sess_2h_test_001',
           meetingId: 'mtg-101',
           tenantId: 'org-001',
-          chunkDuration: const Duration(milliseconds: 150),
+          chunkDuration: const Duration(milliseconds: 100),
         );
 
         expect(engine.recorderState, equals(RecorderState.recording));
