@@ -4,6 +4,7 @@ import '../../../core/models/models.dart';
 import '../../../core/repositories/fake_meeting_repository.dart';
 import '../../../core/repositories/meeting_repository.dart';
 import '../../../core/services/device_health_service.dart';
+import '../../../core/services/device_matrix_service.dart';
 import '../../../core/services/fake_device_health_service.dart';
 import '../../../core/services/media_sync_backend.dart';
 import '../../../core/services/resilient_capture_engine.dart';
@@ -54,6 +55,12 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
   late final MeetingRepository _repository;
   bool _isAssistedConsoleOpen = false;
 
+  // Ticket 4.7: Device Matrix & Support Profiles
+  late final DeviceMatrixService _deviceMatrixService;
+  late DeviceProfile _currentDeviceProfile;
+  DeviceMatrixEvaluation? _matrixEvaluation;
+  StreamSubscription<DeviceMatrixEvaluation>? _matrixSub;
+
   @override
   void initState() {
     super.initState();
@@ -65,13 +72,36 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
           manifestDb: widget.manifestDb,
           deviceHealthService: _deviceHealthService,
         );
+    _deviceMatrixService = widget.repository?.deviceMatrixService ??
+        widget.engine.deviceMatrixService ??
+        DefaultDeviceMatrixService();
+    _currentDeviceProfile = widget.repository?.deviceProfile ??
+        widget.engine.deviceProfile ??
+        _deviceMatrixService.currentProfile;
+
     _healthSnapshot = _deviceHealthService.currentSnapshot;
     _safeguardStatus = _deviceHealthService.currentSafeguardStatus;
+    _matrixEvaluation = _deviceMatrixService.evaluateDevice(
+      _currentDeviceProfile,
+      healthSnapshot: _healthSnapshot,
+    );
+
     _healthSub = _deviceHealthService.onHealthChanged.listen((snap) {
-      if (mounted) setState(() => _healthSnapshot = snap);
+      if (mounted) {
+        setState(() {
+          _healthSnapshot = snap;
+          _matrixEvaluation = _deviceMatrixService.evaluateDevice(
+            _currentDeviceProfile,
+            healthSnapshot: snap,
+          );
+        });
+      }
     });
     _safeguardSub = _deviceHealthService.onSafeguardStatusChanged.listen((status) {
       if (mounted) setState(() => _safeguardStatus = status);
+    });
+    _matrixSub = _deviceMatrixService.onEvaluationChanged.listen((eval) {
+      if (mounted) setState(() => _matrixEvaluation = eval);
     });
 
     _checkStartupRecovery();
@@ -84,6 +114,7 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
   void dispose() {
     _healthSub?.cancel();
     _safeguardSub?.cancel();
+    _matrixSub?.cancel();
     _refreshTimer?.cancel();
     super.dispose();
   }
@@ -542,6 +573,277 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
     );
   }
 
+  Widget _buildDeviceMatrixCard() {
+    final eval = _matrixEvaluation ??
+        _deviceMatrixService.evaluateDevice(
+          _currentDeviceProfile,
+          healthSnapshot: _healthSnapshot,
+        );
+    final profile = _currentDeviceProfile;
+
+    Color tierColor;
+    IconData tierIcon;
+    String tierLabel;
+
+    switch (eval.tier) {
+      case DeviceSupportTier.tier1Supported:
+        tierColor = AppTheme.statusGreen;
+        tierIcon = Icons.verified_outlined;
+        tierLabel = 'TIER 1 - PLEINEMENT SUPPORTÉ';
+        break;
+      case DeviceSupportTier.tier2CompatibleDegraded:
+        tierColor = AppTheme.statusAmber;
+        tierIcon = Icons.warning_amber_rounded;
+        tierLabel = 'TIER 2 - COMPATIBLE DÉGRADÉ';
+        break;
+      case DeviceSupportTier.unsupported:
+        tierColor = AppTheme.statusRed;
+        tierIcon = Icons.block_outlined;
+        tierLabel = 'NON SUPPORTÉ';
+        break;
+    }
+
+    return Card(
+      key: const Key('card_harness_device_matrix'),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(4),
+        side: BorderSide(color: tierColor.withValues(alpha: 0.4)),
+      ),
+      color: tierColor.withValues(alpha: 0.04),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(tierIcon, color: tierColor, size: 16),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'MATRICE APPAREILS & OS (TICKET 4.7 / POC-1)',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                ),
+                Container(
+                  key: const Key('badge_device_matrix_tier'),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: tierColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(3),
+                    border: Border.all(color: tierColor.withValues(alpha: 0.5)),
+                  ),
+                  child: Text(
+                    tierLabel,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: tierColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${profile.deviceModel} • ${profile.platform.toContractString()} ${profile.osVersion}${profile.apiLevel != null ? " (API ${profile.apiLevel})" : ""}',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.primaryNavy,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Profil Audio : ${profile.audioProfile.codec} @ ${profile.audioProfile.bitRate ~/ 1000} kbps • '
+              'Garantie 2h continue : ${eval.canRecordTwoHoursOffline ? "CONFORME" : "NON GARANTIE"}',
+              style: TextStyle(
+                fontSize: 11,
+                color: eval.canRecordTwoHoursOffline ? AppTheme.textSecondary : AppTheme.statusAmber,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+
+            if (eval.activeLimitations.isNotEmpty || eval.warnings.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              ...eval.activeLimitations.map(
+                (lim) => Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline, size: 12, color: AppTheme.statusAmber),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          lim,
+                          style: const TextStyle(fontSize: 10, color: AppTheme.statusAmber, fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              ...eval.warnings.map(
+                (w) => Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.warning_amber_outlined, size: 12, color: AppTheme.statusAmber),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          w,
+                          style: const TextStyle(fontSize: 10, color: AppTheme.statusAmber, fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+
+            if (eval.blockingErrors.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              ...eval.blockingErrors.map(
+                (err) => Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.cancel_outlined, size: 12, color: AppTheme.statusRed),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          err,
+                          style: const TextStyle(fontSize: 10, color: AppTheme.statusRed, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 6),
+            const Divider(),
+            const SizedBox(height: 4),
+            Text(
+              eval.recoveryLimitsDescription,
+              style: const TextStyle(
+                fontSize: 9,
+                color: AppTheme.textMuted,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+
+            const SizedBox(height: 8),
+            const Text(
+              'INJECTION PROFIL MATÉRIEL (SIMULATEUR MATRICE)',
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.textSecondary),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                OutlinedButton(
+                  key: const Key('btn_matrix_profile_pixel8_tier1'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _currentDeviceProfile = DeviceProfile.androidPixel8Tier1();
+                      _matrixEvaluation = _deviceMatrixService.evaluateDevice(
+                        _currentDeviceProfile,
+                        healthSnapshot: _healthSnapshot,
+                      );
+                    });
+                  },
+                  child: const Text('Pixel 8 (Tier 1)', style: TextStyle(fontSize: 10)),
+                ),
+                OutlinedButton(
+                  key: const Key('btn_matrix_profile_galaxy_tier2'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _currentDeviceProfile = DeviceProfile.androidGalaxyS21Tier2();
+                      _matrixEvaluation = _deviceMatrixService.evaluateDevice(
+                        _currentDeviceProfile,
+                        healthSnapshot: _healthSnapshot,
+                      );
+                    });
+                  },
+                  child: const Text('Galaxy S21 (Tier 2)', style: TextStyle(fontSize: 10)),
+                ),
+                OutlinedButton(
+                  key: const Key('btn_matrix_profile_iphone15_tier1'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _currentDeviceProfile = DeviceProfile.iosIphone15Tier1();
+                      _matrixEvaluation = _deviceMatrixService.evaluateDevice(
+                        _currentDeviceProfile,
+                        healthSnapshot: _healthSnapshot,
+                      );
+                    });
+                  },
+                  child: const Text('iPhone 15 (Tier 1)', style: TextStyle(fontSize: 10)),
+                ),
+                OutlinedButton(
+                  key: const Key('btn_matrix_profile_legacy_unsupported'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _currentDeviceProfile = DeviceProfile.androidLegacyApi29Unsupported();
+                      _matrixEvaluation = _deviceMatrixService.evaluateDevice(
+                        _currentDeviceProfile,
+                        healthSnapshot: _healthSnapshot,
+                      );
+                    });
+                  },
+                  child: const Text('Legacy API 29 (Non Supporté)', style: TextStyle(fontSize: 10)),
+                ),
+                OutlinedButton(
+                  key: const Key('btn_matrix_profile_no_mic_unsupported'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _currentDeviceProfile = DeviceProfile.missingMicrophoneUnsupported();
+                      _matrixEvaluation = _deviceMatrixService.evaluateDevice(
+                        _currentDeviceProfile,
+                        healthSnapshot: _healthSnapshot,
+                      );
+                    });
+                  },
+                  child: const Text('Sans Micro (Non Supporté)', style: TextStyle(fontSize: 10)),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final active = widget.engine.activeSession;
@@ -617,6 +919,10 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
 
             // Card Santé Matérielle et Garde-fous (Ticket 4.5)
             _buildHarnessDeviceHealthCard(),
+            const SizedBox(height: 16),
+
+            // Card Matrice Appareils & OS (Ticket 4.7)
+            _buildDeviceMatrixCard(),
             const SizedBox(height: 16),
 
             // Control Buttons Panel

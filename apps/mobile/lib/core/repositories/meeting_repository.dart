@@ -1,5 +1,6 @@
 import '../models/models.dart';
 import '../services/device_health_service.dart';
+import '../services/device_matrix_service.dart';
 import '../services/feature_flag_service.dart';
 import '../services/resilient_capture_engine.dart';
 import '../storage/local_manifest_database.dart';
@@ -51,7 +52,11 @@ abstract class MeetingRepository {
   Future<List<AssistedMarker>> getAssistedMarkers(String sessionId);
   Future<MarkerSyncResult> syncAssistedMarkers(String sessionId, {String? tenantId});
 
-  Future<void> dispose();
+  // Ticket 4.7: Refactor device matrix
+  DeviceMatrixService get deviceMatrixService;
+  DeviceProfile get deviceProfile;
+  DeviceMatrixEvaluation get deviceMatrixEvaluation;
 
+  Future<void> dispose();
 }
 

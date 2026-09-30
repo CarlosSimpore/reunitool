@@ -2,6 +2,7 @@ import 'dart:async';
 import '../models/models.dart';
 import '../services/audio_capture_device.dart';
 import '../services/device_health_service.dart';
+import '../services/device_matrix_service.dart';
 import '../services/fake_device_health_service.dart';
 import '../services/feature_flag_service.dart';
 import '../services/media_sync_backend.dart';
@@ -34,6 +35,8 @@ class FakeMeetingRepository implements MeetingRepository {
   final bool simulateChunkSync;
   final DeviceHealthService _deviceHealthService;
   final FeatureFlagService _featureFlags;
+  final DeviceMatrixService _deviceMatrixService;
+  final DeviceProfile _deviceProfile;
   final List<AssistedMarker> _inMemoryMarkers = [];
 
   @override
@@ -41,6 +44,18 @@ class FakeMeetingRepository implements MeetingRepository {
 
   @override
   FeatureFlagService get featureFlags => _featureFlags;
+
+  @override
+  DeviceMatrixService get deviceMatrixService => _deviceMatrixService;
+
+  @override
+  DeviceProfile get deviceProfile => _deviceProfile;
+
+  @override
+  DeviceMatrixEvaluation get deviceMatrixEvaluation => _deviceMatrixService.evaluateDevice(
+        _deviceProfile,
+        healthSnapshot: _deviceHealthService.currentSnapshot,
+      );
 
   ResumableChunkSyncEngine? get syncEngine => _syncEngine;
   MediaSyncBackend? get syncBackend => mediaSyncBackend;
@@ -58,8 +73,15 @@ class FakeMeetingRepository implements MeetingRepository {
     ActiveCaptureSession? initialCrashSession,
     DeviceHealthService? deviceHealthService,
     FeatureFlagService? featureFlags,
+    DeviceMatrixService? deviceMatrixService,
+    DeviceProfile? deviceProfile,
   })  : _deviceHealthService = deviceHealthService ?? FakeDeviceHealthService(),
-        _featureFlags = featureFlags ?? FeatureFlagService() {
+        _featureFlags = featureFlags ?? FeatureFlagService(),
+        _deviceProfile = deviceProfile ?? DeviceProfile.androidPixel8Tier1(),
+        _deviceMatrixService = deviceMatrixService ??
+            DefaultDeviceMatrixService(
+              initialProfile: deviceProfile ?? DeviceProfile.androidPixel8Tier1(),
+            ) {
     if (simulateChunkSync) {
       _mockSyncProgress = SessionSyncProgress(
         sessionId: 'sess-mock-sync-001',
@@ -98,6 +120,8 @@ class FakeMeetingRepository implements MeetingRepository {
         manifestDb: manifestDb!,
         baseStorageDirectory: baseStorageDirectory ?? 'build/local_audio_storage',
         deviceHealthService: _deviceHealthService,
+        deviceMatrixService: _deviceMatrixService,
+        deviceProfile: _deviceProfile,
       );
     }
 
@@ -254,6 +278,12 @@ class FakeMeetingRepository implements MeetingRepository {
         snapshot: _deviceHealthService.currentSnapshot,
       );
     }
+
+    // 3c. Contrôle formel de la matrice d'appareils et de l'OS (Ticket 4.7 / POC-1)
+    _deviceMatrixService.assertDeviceCanStart(
+      _deviceProfile,
+      healthSnapshot: _deviceHealthService.currentSnapshot,
+    );
 
     // 4. Idempotence exacte : même clé d'idempotence = même résultat garanti sans duplication
     if (_idempotencyIndex.containsKey(command.idempotencyKey)) {
