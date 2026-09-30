@@ -57,7 +57,7 @@ void main() {
         manifestDb: manifestDb,
         audioCaptureDevice: audioDevice,
         baseStorageDirectory: storageDir,
-        chunkDuration: const Duration(milliseconds: 300),
+        chunkDuration: const Duration(milliseconds: 1500),
         deviceHealthService: healthService,
       );
     });

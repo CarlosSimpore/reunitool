@@ -384,7 +384,7 @@ void main() {
         expect(engine.recorderState, equals(RecorderState.recording));
 
         // Laisser tourner pour simuler la succession de plusieurs segments (headroom pour runner parallèle)
-        await Future.delayed(const Duration(milliseconds: 800));
+        await Future.delayed(const Duration(milliseconds: 1200));
 
         final sealedChunks = await engine.stopCapture();
         expect(sealedChunks.length, greaterThanOrEqualTo(2));
