@@ -1,0 +1,27 @@
+{
+  "id": "act-001",
+  "tenantId": "org-001",
+  "meetingId": "meet-2026-09-28-codir",
+  "meetingTitle": "CODIR du 28/09/2026",
+  "title": "Finaliser le plan média et valider les devis des prestataires",
+  "description": "Préparer la recommandation finale pour validation en réunion suivante.",
+  "assigneeId": "usr-042",
+  "assigneeName": "Patrick Mensah",
+  "dueDate": "2026-10-15T18:00:00.000Z",
+  "priority": "HIGH",
+  "status": "IN_PROGRESS",
+  "evidence": {
+    "meetingId": "meet-2026-09-28-codir",
+    "meetingTitle": "CODIR du 28/09/2026",
+    "sessionId": "ses-001-codir",
+    "audioStartOffsetMs": 864200,
+    "audioEndOffsetMs": 882200,
+    "audioDurationSeconds": 18,
+    "label": "Extrait source (18s)",
+    "transcriptSnippet": "Patrick : 'Je m'engage à finaliser le plan média d'ici le 15 octobre avec les devis chiffrés.'"
+  },
+  "progressNote": "Devis prestataires reçus et comparatif budgétaire consolidé.",
+  "revision": 2,
+  "createdAt": "2026-09-28T16:30:00.000Z",
+  "updatedAt": "2026-09-29T09:15:00.000Z"
+}
