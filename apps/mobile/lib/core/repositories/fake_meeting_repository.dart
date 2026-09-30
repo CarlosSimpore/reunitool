@@ -40,6 +40,8 @@ class FakeMeetingRepository implements MeetingRepository {
   final DeviceMatrixService _deviceMatrixService;
   final DeviceProfile _deviceProfile;
   final List<AssistedMarker> _inMemoryMarkers = [];
+  late final List<ActionItem> _inMemoryActions = _buildInitialActions();
+  final List<ActionMutationAudit> _actionAudits = [];
 
   @override
   DeviceHealthService get deviceHealthService => _deviceHealthService;
@@ -231,24 +233,217 @@ class FakeMeetingRepository implements MeetingRepository {
   }
 
   @override
-  Future<List<ActionItem>> getMyActions() async {
+  Future<List<ActionItem>> getMyActions({String? tenantId}) async {
     if (simulateEmpty) return [];
+    if (tenantId != null) {
+      final active = await getActiveOrganization();
+      if (active != null && tenantId != active.id) {
+        throw ActionTenantMismatchException('Tenant non autorisé : $tenantId');
+      }
+      return _inMemoryActions.where((a) => a.tenantId == tenantId).toList();
+    }
+    return List.unmodifiable(_inMemoryActions);
+  }
+
+  @override
+  Future<ActionItem> updateActionStatus(UpdateActionStatusCommand command) async {
+    command.validate();
+
+    final activeOrg = await getActiveOrganization();
+    if (activeOrg == null || command.tenantId != activeOrg.id) {
+      throw ActionTenantMismatchException('Accès refusé : tenant non autorisé (${command.tenantId})');
+    }
+
+    final index = _inMemoryActions.indexWhere((a) => a.id == command.actionId);
+    if (index == -1) {
+      throw ActionNotFoundException(command.actionId);
+    }
+
+    final currentAction = _inMemoryActions[index];
+    if (currentAction.tenantId != command.tenantId) {
+      throw const ActionTenantMismatchException();
+    }
+
+    if (currentAction.revision != command.expectedRevision) {
+      throw ActionStaleRevisionException(
+        currentRevision: currentAction.revision,
+        expectedRevision: command.expectedRevision,
+      );
+    }
+
+    final newRevision = currentAction.revision + 1;
+    final updatedAction = currentAction.copyWith(
+      status: command.newStatus,
+      revision: newRevision,
+      updatedAt: DateTime.now(),
+    );
+
+    _inMemoryActions[index] = updatedAction;
+
+    _actionAudits.add(
+      ActionMutationAudit(
+        actionId: command.actionId,
+        tenantId: command.tenantId,
+        actorId: command.actorId,
+        timestamp: DateTime.now(),
+        previousStatus: currentAction.status,
+        newStatus: command.newStatus,
+        revision: newRevision,
+      ),
+    );
+
+    return updatedAction;
+  }
+
+  @override
+  Future<ActionItem> updateActionProgressNote(UpdateActionProgressNoteCommand command) async {
+    command.validate();
+
+    final activeOrg = await getActiveOrganization();
+    if (activeOrg == null || command.tenantId != activeOrg.id) {
+      throw ActionTenantMismatchException('Accès refusé : tenant non autorisé (${command.tenantId})');
+    }
+
+    final index = _inMemoryActions.indexWhere((a) => a.id == command.actionId);
+    if (index == -1) {
+      throw ActionNotFoundException(command.actionId);
+    }
+
+    final currentAction = _inMemoryActions[index];
+    if (currentAction.tenantId != command.tenantId) {
+      throw const ActionTenantMismatchException();
+    }
+
+    if (currentAction.revision != command.expectedRevision) {
+      throw ActionStaleRevisionException(
+        currentRevision: currentAction.revision,
+        expectedRevision: command.expectedRevision,
+      );
+    }
+
+    final newRevision = currentAction.revision + 1;
+    final updatedAction = currentAction.copyWith(
+      progressNote: command.progressNote,
+      revision: newRevision,
+      updatedAt: DateTime.now(),
+    );
+
+    _inMemoryActions[index] = updatedAction;
+
+    _actionAudits.add(
+      ActionMutationAudit(
+        actionId: command.actionId,
+        tenantId: command.tenantId,
+        actorId: command.actorId,
+        timestamp: DateTime.now(),
+        previousProgressNote: currentAction.progressNote,
+        newProgressNote: command.progressNote,
+        revision: newRevision,
+      ),
+    );
+
+    return updatedAction;
+  }
+
+  @override
+  Future<List<ActionMutationAudit>> getActionAuditHistory(String actionId) async {
+    return List.unmodifiable(_actionAudits.where((a) => a.actionId == actionId));
+  }
+
+  List<ActionItem> _buildInitialActions() {
     return [
       ActionItem(
         id: 'act-001',
-        title: 'Finaliser la synthèse du procès-verbal de séance',
+        tenantId: 'org-001',
+        meetingId: 'meet-2026-09-28-codir',
+        meetingTitle: 'CODIR du 28/09/2026',
+        title: 'Finaliser le plan média et valider les devis des prestataires',
+        description: 'Préparer la recommandation finale pour validation en réunion suivante.',
+        assigneeId: 'usr-001',
         assigneeName: 'Steve Kader',
-        dueDate: DateTime.now().add(const Duration(days: 1)),
+        dueDate: DateTime.now().add(const Duration(days: 8)),
         priority: ActionPriority.high,
         status: ActionStatus.inProgress,
+        evidence: const ActionEvidenceAnchor(
+          meetingId: 'meet-2026-09-28-codir',
+          meetingTitle: 'CODIR du 28/09/2026',
+          sessionId: 'ses-001-codir',
+          audioStartOffsetMs: 864200,
+          audioEndOffsetMs: 882200,
+          audioDurationSeconds: 18,
+          label: 'Extrait source (18s)',
+          transcriptSnippet: 'Steve : "Je m\'engage à finaliser le plan média d\'ici le 15 octobre avec les devis chiffrés."',
+        ),
+        progressNote: 'Devis prestataires reçus et comparatif budgétaire consolidé.',
+        revision: 2,
+        createdAt: DateTime.now().subtract(const Duration(days: 2)),
+        updatedAt: DateTime.now().subtract(const Duration(hours: 4)),
       ),
       ActionItem(
         id: 'act-002',
-        title: 'Vérifier la conformité des mandats et quorum',
+        tenantId: 'org-001',
+        meetingId: 'meet-2026-09-28-codir',
+        meetingTitle: 'CODIR du 28/09/2026',
+        title: 'Transmettre le rapport d\'audit interne aux commissaires aux comptes',
+        description: 'Transmission officielle sous pli sécurisé des conclusions d\'audit.',
+        assigneeId: 'usr-001',
         assigneeName: 'Steve Kader',
         dueDate: DateTime.now().add(const Duration(days: 3)),
+        priority: ActionPriority.urgent,
+        status: ActionStatus.blocked,
+        evidence: const ActionEvidenceAnchor(
+          meetingId: 'meet-2026-09-28-codir',
+          meetingTitle: 'CODIR du 28/09/2026',
+          sessionId: 'ses-001-codir',
+          audioStartOffsetMs: 1204000,
+          audioEndOffsetMs: 1228000,
+          audioDurationSeconds: 24,
+          label: 'Extrait source (24s)',
+          transcriptSnippet: 'Président : "Le rapport d\'audit doit être transmis sous 72h aux commissaires."',
+        ),
+        progressNote: 'En attente des signatures de la commission de contrôle interne.',
+        revision: 1,
+        createdAt: DateTime.now().subtract(const Duration(days: 2)),
+        updatedAt: DateTime.now().subtract(const Duration(days: 1)),
+      ),
+      ActionItem(
+        id: 'act-003',
+        tenantId: 'org-001',
+        meetingId: 'meet-2026-09-25-ca',
+        meetingTitle: 'Conseil d\'Administration du 25/09/2026',
+        title: 'Vérifier la conformité des mandats et du quorum avant la prochaine AG',
+        description: 'Vérification juridique et statutaire des procurations reçues.',
+        assigneeId: 'usr-001',
+        assigneeName: 'Steve Kader',
+        dueDate: DateTime.now().add(const Duration(days: 5)),
         priority: ActionPriority.medium,
         status: ActionStatus.pending,
+        evidence: const ActionEvidenceAnchor(
+          meetingId: 'meet-2026-09-25-ca',
+          meetingTitle: 'Conseil d\'Administration du 25/09/2026',
+          audioDurationSeconds: 15,
+          label: 'Extrait source (15s)',
+        ),
+        revision: 1,
+        createdAt: DateTime.now().subtract(const Duration(days: 5)),
+        updatedAt: DateTime.now().subtract(const Duration(days: 5)),
+      ),
+      ActionItem(
+        id: 'act-004',
+        tenantId: 'org-001',
+        meetingId: 'meet-2026-09-20-copil',
+        meetingTitle: 'Comité de Pilotage du 20/09/2026',
+        title: 'Réviser la grille tarifaire des prestations régionales',
+        description: 'Harmonisation des tarifs territoriaux suite aux arbitrages du directoire.',
+        assigneeId: 'usr-001',
+        assigneeName: 'Steve Kader',
+        dueDate: DateTime.now().subtract(const Duration(days: 1)),
+        priority: ActionPriority.low,
+        status: ActionStatus.completed,
+        progressNote: 'Grille tarifaire mise à jour et diffusée aux directions opérationnelles.',
+        revision: 3,
+        createdAt: DateTime.now().subtract(const Duration(days: 10)),
+        updatedAt: DateTime.now().subtract(const Duration(days: 1)),
       ),
     ];
   }
