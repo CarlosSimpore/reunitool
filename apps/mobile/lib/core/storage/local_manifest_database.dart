@@ -1,9 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:sqflite/sqflite.dart';
-import '../models/contracts/media_asset.dart';
-import '../models/contracts/meeting_session.dart';
-import '../models/contracts/timeline.dart';
+import '../models/models.dart';
 
 class ActiveCaptureSession {
   final String sessionId;
@@ -87,6 +86,7 @@ class LocalManifestDatabase {
   Future<void> init({Database? customDb, String? path}) async {
     if (customDb != null) {
       _db = customDb;
+      await _ensureColumns(_db!);
       return;
     }
     final dbPath = path ?? 'reunitool_local_manifest.db';
@@ -97,6 +97,29 @@ class LocalManifestDatabase {
         await _createTables(db);
       },
     );
+    await _ensureColumns(_db!);
+  }
+
+  static Future<void> _ensureColumns(DatabaseExecutor db) async {
+    try {
+      final info = await db.rawQuery('PRAGMA table_info(local_chunks)');
+      final existingCols = info.map((r) => r['name'] as String).toSet();
+      if (!existingCols.contains('uploaded_bytes')) {
+        await db.execute('ALTER TABLE local_chunks ADD COLUMN uploaded_bytes INTEGER NOT NULL DEFAULT 0');
+      }
+      if (!existingCols.contains('server_storage_key')) {
+        await db.execute('ALTER TABLE local_chunks ADD COLUMN server_storage_key TEXT');
+      }
+      if (!existingCols.contains('server_etag')) {
+        await db.execute('ALTER TABLE local_chunks ADD COLUMN server_etag TEXT');
+      }
+      if (!existingCols.contains('verified_at_utc')) {
+        await db.execute('ALTER TABLE local_chunks ADD COLUMN verified_at_utc TEXT');
+      }
+      if (!existingCols.contains('receipt_json')) {
+        await db.execute('ALTER TABLE local_chunks ADD COLUMN receipt_json TEXT');
+      }
+    } catch (_) {}
   }
 
   static Future<void> _createTables(DatabaseExecutor db) async {
@@ -113,6 +136,11 @@ class LocalManifestDatabase {
         local_file_path TEXT NOT NULL,
         sync_status TEXT NOT NULL DEFAULT 'RECORDED',
         upload_retry_count INTEGER NOT NULL DEFAULT 0,
+        uploaded_bytes INTEGER NOT NULL DEFAULT 0,
+        server_storage_key TEXT,
+        server_etag TEXT,
+        verified_at_utc TEXT,
+        receipt_json TEXT,
         PRIMARY KEY (session_id, chunk_index)
       )
     ''');
@@ -240,6 +268,212 @@ class LocalManifestDatabase {
       {'sync_status': syncStatus},
       where: 'session_id = ? AND chunk_index = ?',
       whereArgs: [sessionId, chunkIndex],
+    );
+  }
+
+  Future<void> updateChunkSyncProgress(
+    String sessionId,
+    int chunkIndex, {
+    required String syncStatus,
+    int? uploadedBytes,
+    int? uploadRetryCount,
+    String? serverStorageKey,
+    String? serverEtag,
+    DateTime? verifiedAtUtc,
+    UploadReceipt? receipt,
+  }) async {
+    final db = _ensureDb();
+    final values = <String, dynamic>{
+      'sync_status': syncStatus,
+    };
+    if (uploadedBytes != null) values['uploaded_bytes'] = uploadedBytes;
+    if (uploadRetryCount != null) values['upload_retry_count'] = uploadRetryCount;
+    if (serverStorageKey != null) values['server_storage_key'] = serverStorageKey;
+    if (serverEtag != null) values['server_etag'] = serverEtag;
+    if (verifiedAtUtc != null) values['verified_at_utc'] = verifiedAtUtc.toUtc().toIso8601String();
+    if (receipt != null) values['receipt_json'] = jsonEncode(receipt.toJson());
+
+    await db.update(
+      'local_chunks',
+      values,
+      where: 'session_id = ? AND chunk_index = ?',
+      whereArgs: [sessionId, chunkIndex],
+    );
+  }
+
+  Future<LocalChunkRecord?> getChunkRecord(String sessionId, int chunkIndex) async {
+    final db = _ensureDb();
+    final rows = await db.query(
+      'local_chunks',
+      where: 'session_id = ? AND chunk_index = ?',
+      whereArgs: [sessionId, chunkIndex],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return LocalChunkRecord.fromMap(rows.first);
+  }
+
+  Future<List<LocalChunkRecord>> getChunkRecordsForSession(String sessionId) async {
+    final db = _ensureDb();
+    final rows = await db.query(
+      'local_chunks',
+      where: 'session_id = ?',
+      whereArgs: [sessionId],
+      orderBy: 'chunk_index ASC',
+    );
+    return rows.map(LocalChunkRecord.fromMap).toList();
+  }
+
+  /// AC & Strict Safety Rule: Strict prohibition of local file purge before durable certified receipt (VERIFIED_SERVER)
+  Future<bool> purgeChunkLocalFile({
+    required String sessionId,
+    required int chunkIndex,
+  }) async {
+    final db = _ensureDb();
+    final record = await getChunkRecord(sessionId, chunkIndex);
+    if (record == null) {
+      throw ArgumentError('Segment introuvable dans le manifest local: $sessionId [#$chunkIndex]');
+    }
+
+    if (record.syncStatus != 'VERIFIED_SERVER') {
+      throw StateError(
+        'Règle de sûreté stricte : interdiction de purger localement le fichier. '
+        'Le segment est à l\'état "${record.syncStatus}", mais doit être "VERIFIED_SERVER" '
+        'avec un reçu durable certifié par le backend avant toute purge.',
+      );
+    }
+
+    if (record.receipt == null || record.receipt is! VerifiedDurableReceipt) {
+      throw StateError(
+        'Règle de sûreté stricte : aucun reçu durable certifié (VERIFIED_DURABLE) trouvé pour le segment #$chunkIndex.',
+      );
+    }
+
+    final verifiedReceipt = record.receipt as VerifiedDurableReceipt;
+    if (!verifiedReceipt.sha256Verified || verifiedReceipt.sha256 != record.chunk.sha256) {
+      throw StateError(
+        'Règle de sûreté stricte : l\'empreinte SHA-256 du reçu vérifié ne correspond pas au segment local.',
+      );
+    }
+
+    final filePath = record.chunk.localFilePath;
+    if (filePath != null && filePath.isNotEmpty) {
+      final file = File(filePath);
+      if (await file.exists()) {
+        await file.delete();
+      }
+      await db.update(
+        'local_chunks',
+        {'local_file_path': ''},
+        where: 'session_id = ? AND chunk_index = ?',
+        whereArgs: [sessionId, chunkIndex],
+      );
+      return true;
+    }
+    return false;
+  }
+
+  /// Purges all local chunk files for a session that are strictly VERIFIED_SERVER.
+  Future<int> purgeVerifiedChunksForSession(String sessionId) async {
+    final records = await getChunkRecordsForSession(sessionId);
+    int purgedCount = 0;
+    for (final rec in records) {
+      if (rec.canPurgeLocalFile && rec.chunk.localFilePath?.isNotEmpty == true) {
+        final success = await purgeChunkLocalFile(
+          sessionId: sessionId,
+          chunkIndex: rec.chunk.chunkIndex,
+        );
+        if (success) purgedCount++;
+      }
+    }
+    return purgedCount;
+  }
+
+  /// Computes the exact operational synchronization progress for a session.
+  Future<SessionSyncProgress> getSessionSyncProgress(String sessionId) async {
+    final records = await getChunkRecordsForSession(sessionId);
+    if (records.isEmpty) {
+      return SessionSyncProgress(
+        sessionId: sessionId,
+        totalChunks: 0,
+        verifiedChunks: 0,
+        uploadedChunks: 0,
+        uploadingChunks: 0,
+        recordedChunks: 0,
+        failedChunks: 0,
+        corruptChunks: 0,
+        totalBytes: 0,
+        uploadedBytes: 0,
+        progressRatio: 0.0,
+        overallSyncState: SyncState.recordingLocal,
+      );
+    }
+
+    int verifiedCount = 0;
+    int uploadedCount = 0;
+    int uploadingCount = 0;
+    int recordedCount = 0;
+    int failedCount = 0;
+    int corruptCount = 0;
+    int totalBytes = 0;
+    int uploadedBytes = 0;
+
+    for (final r in records) {
+      totalBytes += r.chunk.byteLength;
+      uploadedBytes += r.uploadedBytes;
+
+      switch (r.status) {
+        case ChunkSyncStatus.verifiedServer:
+          verifiedCount++;
+          break;
+        case ChunkSyncStatus.uploaded:
+          uploadedCount++;
+          break;
+        case ChunkSyncStatus.uploading:
+          uploadingCount++;
+          break;
+        case ChunkSyncStatus.recorded:
+          recordedCount++;
+          break;
+        case ChunkSyncStatus.failedRetryable:
+          failedCount++;
+          break;
+        case ChunkSyncStatus.corruptRejected:
+          corruptCount++;
+          break;
+      }
+    }
+
+    SyncState overallState;
+    if (corruptCount > 0) {
+      overallState = SyncState.corruptRejected;
+    } else if (failedCount > 0) {
+      overallState = SyncState.failedRetryable;
+    } else if (uploadingCount > 0) {
+      overallState = SyncState.uploading;
+    } else if (verifiedCount == records.length) {
+      overallState = SyncState.syncedDurable;
+    } else {
+      overallState = SyncState.syncPending;
+    }
+
+    final double ratio = totalBytes > 0
+        ? (uploadedBytes / totalBytes).clamp(0.0, 1.0)
+        : (verifiedCount == records.length ? 1.0 : 0.0);
+
+    return SessionSyncProgress(
+      sessionId: sessionId,
+      totalChunks: records.length,
+      verifiedChunks: verifiedCount,
+      uploadedChunks: uploadedCount,
+      uploadingChunks: uploadingCount,
+      recordedChunks: recordedCount,
+      failedChunks: failedCount,
+      corruptChunks: corruptCount,
+      totalBytes: totalBytes,
+      uploadedBytes: uploadedBytes,
+      progressRatio: ratio,
+      overallSyncState: overallState,
     );
   }
 

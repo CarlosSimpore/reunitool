@@ -47,10 +47,17 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
   // Ticket 4.3: Crash Recovery & Operational Emergency Banner
   ActiveCaptureSession? _crashedSession;
 
+  // Ticket 4.4: Resumable chunk sync tracking
+  StreamSubscription<SessionSyncProgress>? _syncProgressSub;
+  SessionSyncProgress? _syncProgress;
+  bool _isSyncing = false;
+  String? _lastConcludedSessionId;
+
   @override
   void initState() {
     super.initState();
     _subscribeToInterruptionEvents();
+    _subscribeToSyncEvents();
     _loadData();
   }
 
@@ -60,9 +67,20 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
     });
   }
 
+  void _subscribeToSyncEvents() {
+    _syncProgressSub = widget.repository.onSyncProgressChanged?.listen((progress) {
+      if (mounted) {
+        setState(() {
+          _syncProgress = progress;
+        });
+      }
+    });
+  }
+
   @override
   void dispose() {
     _interruptionSub?.cancel();
+    _syncProgressSub?.cancel();
     super.dispose();
   }
 
@@ -111,6 +129,9 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
           activeSession = await widget.repository.getActiveSession(today.id);
           if (activeSession != null) {
             gaps = await widget.repository.getSessionGaps(activeSession.id);
+            try {
+              _syncProgress = await widget.repository.getSessionSyncProgress(activeSession.id);
+            } catch (_) {}
           }
         }
         actions = await widget.repository.getMyActions();
@@ -279,8 +300,14 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
     try {
       final concluded = await widget.repository.concludeSession(_activeSession!.id);
       final updatedMeeting = await widget.repository.getTodayMeeting(_activeOrg!.id);
+      SessionSyncProgress? finalProgress;
+      try {
+        finalProgress = await widget.repository.getSessionSyncProgress(concluded.id);
+      } catch (_) {}
       if (mounted) {
         setState(() {
+          _lastConcludedSessionId = concluded.id;
+          _syncProgress = finalProgress;
           _activeSession = null;
           _currentSessionIdempotencyKey = null;
           _sessionGaps = [];
@@ -400,6 +427,84 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
     }
   }
 
+  Future<void> _onSyncSessionChunks() async {
+    final targetSessionId = _activeSession?.id ?? _lastConcludedSessionId;
+    if (targetSessionId == null) return;
+    setState(() => _isSyncing = true);
+    try {
+      final manifest = await widget.repository.syncSessionChunks(targetSessionId);
+      final progress = await widget.repository.getSessionSyncProgress(targetSessionId);
+      if (mounted) {
+        setState(() {
+          _syncProgress = progress;
+          _isSyncing = false;
+        });
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Synchronisation achevée : ${progress.verifiedChunks}/${progress.totalChunks} segment(s) vérifié(s) durablement (${manifest.overallSyncState.toContractString()}).',
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+            backgroundColor: AppTheme.primaryNavy,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSyncing = false);
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur de synchronisation : $e'),
+            backgroundColor: AppTheme.statusRed,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _onPurgeVerifiedChunks() async {
+    final targetSessionId = _activeSession?.id ?? _lastConcludedSessionId;
+    if (targetSessionId == null) return;
+    try {
+      final purged = await widget.repository.purgeVerifiedChunks(targetSessionId);
+      final progress = await widget.repository.getSessionSyncProgress(targetSessionId);
+      if (mounted) {
+        setState(() {
+          _syncProgress = progress;
+        });
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '$purged segment(s) vérifié(s) purgé(s) localement en toute sécurité.',
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+            backgroundColor: AppTheme.primaryNavy,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur lors de la purge : $e'),
+            backgroundColor: AppTheme.statusRed,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -455,6 +560,12 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                     // Carte Reprise d'Urgence après incident système (Ticket 4.3)
                     if (_crashedSession != null) ...[
                       _buildCrashRecoveryCard(_crashedSession!),
+                      const SizedBox(height: 16),
+                    ],
+
+                    // Carte Synchronisation Résiliente des Chunks (Ticket 4.4)
+                    if (_activeSession != null || _lastConcludedSessionId != null || (_syncProgress != null && _syncProgress!.totalChunks > 0)) ...[
+                      _buildResumableChunkSyncCard(),
                       const SizedBox(height: 16),
                     ],
 
@@ -630,6 +741,178 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                     ),
                   ),
                 ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildResumableChunkSyncCard() {
+    final progress = _syncProgress;
+    final totalChunks = progress?.totalChunks ?? 0;
+    final verifiedChunks = progress?.verifiedChunks ?? 0;
+    final uploadedBytes = progress?.uploadedBytes ?? 0;
+    final totalBytes = progress?.totalBytes ?? 0;
+    final progressRatio = progress?.progressRatio ?? 0.0;
+    final syncState = progress?.overallSyncState ?? SyncState.recordingLocal;
+
+    Color stateColor;
+    IconData stateIcon;
+    String stateLabel;
+
+    switch (syncState) {
+      case SyncState.syncedDurable:
+        stateColor = AppTheme.statusGreen;
+        stateIcon = Icons.cloud_done_outlined;
+        stateLabel = 'SYNCHRONISÉ (DURABLE) • REÇU CERTIFIÉ';
+        break;
+      case SyncState.uploading:
+        stateColor = AppTheme.accentBlue;
+        stateIcon = Icons.cloud_upload_outlined;
+        stateLabel = 'TÉLÉVERSEMENT EN COURS (PAR BLOCS)';
+        break;
+      case SyncState.failedRetryable:
+        stateColor = AppTheme.statusAmber;
+        stateIcon = Icons.sync_problem_outlined;
+        stateLabel = 'RUPTURE RÉSEAU • REPRISE DISPONIBLE';
+        break;
+      case SyncState.corruptRejected:
+        stateColor = AppTheme.statusRed;
+        stateIcon = Icons.error_outline;
+        stateLabel = 'SEGMENT CORROMPU REJETÉ (SHA-256)';
+        break;
+      case SyncState.syncPending:
+      case SyncState.recordingLocal:
+        stateColor = AppTheme.secondarySlate;
+        stateIcon = Icons.cloud_queue_outlined;
+        stateLabel = 'EN ATTENTE DE SYNCHRONISATION';
+        break;
+    }
+
+    return Card(
+      key: const Key('card_chunk_sync_operational'),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(6),
+        side: BorderSide(color: stateColor.withValues(alpha: 0.35), width: 1.2),
+      ),
+      color: stateColor.withValues(alpha: 0.04),
+      child: Padding(
+        padding: const EdgeInsets.all(14.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: stateColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Icon(stateIcon, color: stateColor, size: 18),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        stateLabel,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                          color: stateColor,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Synchronisation résiliente (Ticket 4.4) • Sûreté locale & SHA-256',
+                        style: TextStyle(fontSize: 10, color: AppTheme.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Jauge de progression
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                key: const Key('gauge_chunk_sync_progress'),
+                value: totalChunks > 0 ? progressRatio : 0.0,
+                minHeight: 6,
+                backgroundColor: AppTheme.surfaceSubtle,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  syncState == SyncState.syncedDurable ? AppTheme.statusGreen : AppTheme.accentBlue,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // Métriques réelles observées
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '$verifiedChunks/$totalChunks segment(s) vérifié(s) (${(progressRatio * 100).toInt()}%)',
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
+                ),
+                Text(
+                  '$uploadedBytes / $totalBytes octets',
+                  style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Actions opérationnelles (non-pilule, sobre)
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const Key('btn_trigger_chunk_sync'),
+                    onPressed: _isSyncing ? null : _onSyncSessionChunks,
+                    icon: _isSyncing
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.sync, size: 16),
+                    label: Text(
+                      _isSyncing ? 'SYNCHRONISATION...' : 'SYNCHRONISER',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                    ),
+                  ),
+                ),
+                if (verifiedChunks > 0) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const Key('btn_purge_verified_chunks'),
+                      onPressed: _onPurgeVerifiedChunks,
+                      icon: const Icon(Icons.cleaning_services_outlined, size: 16, color: AppTheme.secondarySlate),
+                      label: const Text(
+                        'PURGER SÉCURISÉ',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.secondarySlate),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ],

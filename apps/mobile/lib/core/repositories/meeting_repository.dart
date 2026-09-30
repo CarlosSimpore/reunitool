@@ -32,6 +32,14 @@ abstract class MeetingRepository {
   Future<RecoveryResult> recoverAndResumeSession(String sessionId);
   Future<RecoveryResult> recoverAndConcludeSession(String sessionId);
 
+  // Ticket 4.4: Resumable Chunk Sync
+  Future<SessionSyncManifest> syncSessionChunks(String sessionId, {String? tenantId});
+  Future<SessionSyncProgress> getSessionSyncProgress(String sessionId);
+  Stream<SessionSyncProgress>? get onSyncProgressChanged;
+  Future<int> purgeVerifiedChunks(String sessionId);
+  Future<bool> purgeChunkLocalFile(String sessionId, int chunkIndex);
+  Future<List<LocalChunkRecord>> getSessionChunkRecords(String sessionId);
+
   Future<void> dispose();
 }
 

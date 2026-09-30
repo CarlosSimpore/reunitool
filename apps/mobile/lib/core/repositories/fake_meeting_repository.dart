@@ -1,7 +1,9 @@
 import 'dart:async';
 import '../models/models.dart';
 import '../services/audio_capture_device.dart';
+import '../services/media_sync_backend.dart';
 import '../services/resilient_capture_engine.dart';
+import '../services/resumable_chunk_sync_engine.dart';
 import '../storage/local_manifest_database.dart';
 import 'meeting_repository.dart';
 
@@ -10,27 +12,55 @@ class FakeMeetingRepository implements MeetingRepository {
   final bool simulateOfflineManifest;
   final bool simulatePendingCrash;
   final LocalManifestDatabase? manifestDb;
-  final AudioCaptureDevice? audioCaptureDevice;
+   final AudioCaptureDevice? audioCaptureDevice;
   final String? baseStorageDirectory;
   final Duration chunkDuration;
+  final MediaSyncBackend? mediaSyncBackend;
 
   ResilientCaptureEngine? _captureEngine;
+  ResumableChunkSyncEngine? _syncEngine;
   bool _mockIsInterrupted = false;
   GapReason? _mockInterruptionReason;
   ActiveCaptureSession? _mockPendingCrashSession;
   final List<TimelineGap> _mockGaps = [];
   final StreamController<bool> _mockInterruptionController = StreamController<bool>.broadcast();
+  SessionSyncProgress? _mockSyncProgress;
+  final StreamController<SessionSyncProgress> _mockSyncProgressController =
+      StreamController<SessionSyncProgress>.broadcast();
+
+  final bool simulateChunkSync;
+
+  ResumableChunkSyncEngine? get syncEngine => _syncEngine;
+  MediaSyncBackend? get syncBackend => mediaSyncBackend;
 
   FakeMeetingRepository({
     this.simulateEmpty = false,
     this.simulateOfflineManifest = false,
     this.simulatePendingCrash = false,
+    this.simulateChunkSync = false,
     this.manifestDb,
     this.audioCaptureDevice,
     this.baseStorageDirectory,
     this.chunkDuration = const Duration(seconds: 60),
+    this.mediaSyncBackend,
     ActiveCaptureSession? initialCrashSession,
   }) {
+    if (simulateChunkSync) {
+      _mockSyncProgress = SessionSyncProgress(
+        sessionId: 'sess-mock-sync-001',
+        totalChunks: 2,
+        verifiedChunks: 0,
+        uploadedChunks: 0,
+        uploadingChunks: 0,
+        recordedChunks: 2,
+        failedChunks: 0,
+        corruptChunks: 0,
+        totalBytes: 2500,
+        uploadedBytes: 0,
+        progressRatio: 0.0,
+        overallSyncState: SyncState.recordingLocal,
+      );
+    }
     if (initialCrashSession != null) {
       _mockPendingCrashSession = initialCrashSession;
     } else if (simulatePendingCrash) {
@@ -52,6 +82,13 @@ class FakeMeetingRepository implements MeetingRepository {
         device: audioCaptureDevice!,
         manifestDb: manifestDb!,
         baseStorageDirectory: baseStorageDirectory ?? 'build/local_audio_storage',
+      );
+    }
+
+    if (manifestDb != null) {
+      _syncEngine = ResumableChunkSyncEngine(
+        manifestDb: manifestDb!,
+        backend: mediaSyncBackend ?? FakeMediaSyncBackend(),
       );
     }
   }
@@ -590,9 +627,117 @@ class FakeMeetingRepository implements MeetingRepository {
     return result;
   }
 
+  // Ticket 4.4: Resumable chunk sync
+  @override
+  Future<SessionSyncManifest> syncSessionChunks(String sessionId, {String? tenantId}) async {
+    if (_syncEngine != null) {
+      return await _syncEngine!.syncSessionChunks(sessionId, tenantId: tenantId);
+    }
+    if (_mockSyncProgress != null) {
+      _mockSyncProgress = SessionSyncProgress(
+        sessionId: sessionId,
+        totalChunks: _mockSyncProgress!.totalChunks,
+        verifiedChunks: _mockSyncProgress!.totalChunks,
+        uploadedChunks: 0,
+        uploadingChunks: 0,
+        recordedChunks: 0,
+        failedChunks: 0,
+        corruptChunks: 0,
+        totalBytes: _mockSyncProgress!.totalBytes,
+        uploadedBytes: _mockSyncProgress!.totalBytes,
+        progressRatio: 1.0,
+        overallSyncState: SyncState.syncedDurable,
+      );
+      _mockSyncProgressController.add(_mockSyncProgress!);
+    }
+    return SessionSyncManifest(
+      sessionId: sessionId,
+      meetingId: 'mtg-$sessionId',
+      captureSourceId: 'src-$sessionId',
+      totalChunks: _mockSyncProgress?.totalChunks ?? 0,
+      totalDurationMs: 120000,
+      totalByteLength: _mockSyncProgress?.totalBytes ?? 0,
+      overallSyncState: SyncState.syncedDurable,
+      chunks: const [],
+      createdAtUtc: DateTime.now().toUtc(),
+    );
+  }
+
+  @override
+  Future<SessionSyncProgress> getSessionSyncProgress(String sessionId) async {
+    if (manifestDb != null) {
+      return await manifestDb!.getSessionSyncProgress(sessionId);
+    }
+    return _mockSyncProgress ??
+        SessionSyncProgress(
+          sessionId: sessionId,
+          totalChunks: 0,
+          verifiedChunks: 0,
+          uploadedChunks: 0,
+          uploadingChunks: 0,
+          recordedChunks: 0,
+          failedChunks: 0,
+          corruptChunks: 0,
+          totalBytes: 0,
+          uploadedBytes: 0,
+          progressRatio: 0.0,
+          overallSyncState: SyncState.recordingLocal,
+        );
+  }
+
+  @override
+  Stream<SessionSyncProgress>? get onSyncProgressChanged =>
+      _syncEngine?.onSyncProgress ?? _mockSyncProgressController.stream;
+
+  @override
+  Future<int> purgeVerifiedChunks(String sessionId) async {
+    if (_syncEngine != null) {
+      return await _syncEngine!.purgeVerifiedChunks(sessionId);
+    }
+    final purged = _mockSyncProgress?.verifiedChunks ?? 0;
+    if (_mockSyncProgress != null) {
+      _mockSyncProgress = SessionSyncProgress(
+        sessionId: sessionId,
+        totalChunks: 0,
+        verifiedChunks: 0,
+        uploadedChunks: 0,
+        uploadingChunks: 0,
+        recordedChunks: 0,
+        failedChunks: 0,
+        corruptChunks: 0,
+        totalBytes: 0,
+        uploadedBytes: 0,
+        progressRatio: 0.0,
+        overallSyncState: SyncState.syncedDurable,
+      );
+      _mockSyncProgressController.add(_mockSyncProgress!);
+    }
+    return purged;
+  }
+
+  @override
+  Future<bool> purgeChunkLocalFile(String sessionId, int chunkIndex) async {
+    if (_syncEngine != null) {
+      return await _syncEngine!.purgeChunkLocalFile(sessionId, chunkIndex);
+    }
+    return false;
+  }
+
+  @override
+  Future<List<LocalChunkRecord>> getSessionChunkRecords(String sessionId) async {
+    if (manifestDb != null) {
+      return await manifestDb!.getChunkRecordsForSession(sessionId);
+    }
+    return [];
+  }
+
   @override
   Future<void> dispose() async {
     await _mockInterruptionController.close();
+    await _mockSyncProgressController.close();
+    if (_syncEngine != null) {
+      await _syncEngine!.dispose();
+    }
     if (_captureEngine != null) {
       await _captureEngine!.dispose();
     }

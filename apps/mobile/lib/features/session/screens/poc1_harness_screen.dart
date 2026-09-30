@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../../core/models/contracts/media_asset.dart';
-import '../../../core/models/contracts/timeline.dart';
+import '../../../core/models/models.dart';
+import '../../../core/services/media_sync_backend.dart';
 import '../../../core/services/resilient_capture_engine.dart';
+import '../../../core/services/resumable_chunk_sync_engine.dart';
 import '../../../core/storage/local_manifest_database.dart';
 import '../../../core/theme/app_theme.dart';
 
@@ -23,10 +24,13 @@ class POC1CaptureHarnessScreen extends StatefulWidget {
 class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
   Timer? _refreshTimer;
   List<RecordingChunk> _chunks = [];
+  List<LocalChunkRecord> _chunkRecords = [];
   List<TimelineGap> _gaps = [];
   CaptureSessionMetrics? _metrics;
+  SessionSyncProgress? _syncProgress;
   String _activeSessionId = 'session_poc1_live';
   bool _isAirplaneModeSimulated = false;
+  bool _isSyncing = false;
 
   @override
   void initState() {
@@ -64,7 +68,13 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
     final currentSessionId = active?.sessionId ?? _activeSessionId;
 
     final chunks = await widget.manifestDb.getChunksForSession(currentSessionId);
+    final chunkRecords = await widget.manifestDb.getChunkRecordsForSession(currentSessionId);
     final gaps = await widget.manifestDb.getGapsForSession(currentSessionId);
+    SessionSyncProgress? syncProgress;
+    try {
+      syncProgress = await widget.manifestDb.getSessionSyncProgress(currentSessionId);
+    } catch (_) {}
+
     CaptureSessionMetrics? metrics;
     if (chunks.isNotEmpty || gaps.isNotEmpty) {
       metrics = await widget.engine.getMetrics(currentSessionId);
@@ -73,10 +83,37 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
     if (mounted) {
       setState(() {
         _chunks = chunks;
+        _chunkRecords = chunkRecords;
         _gaps = gaps;
         _metrics = metrics;
+        _syncProgress = syncProgress;
       });
     }
+  }
+
+  Future<void> _triggerChunkSync() async {
+    final active = widget.engine.activeSession;
+    final currentSessionId = active?.sessionId ?? _activeSessionId;
+    setState(() => _isSyncing = true);
+    try {
+      final syncEngine = ResumableChunkSyncEngine(
+        manifestDb: widget.manifestDb,
+        backend: FakeMediaSyncBackend(),
+      );
+      await syncEngine.syncSessionChunks(currentSessionId);
+      await _refreshData();
+    } finally {
+      if (mounted) {
+        setState(() => _isSyncing = false);
+      }
+    }
+  }
+
+  Future<void> _purgeVerifiedChunks() async {
+    final active = widget.engine.activeSession;
+    final currentSessionId = active?.sessionId ?? _activeSessionId;
+    await widget.manifestDb.purgeVerifiedChunksForSession(currentSessionId);
+    await _refreshData();
   }
 
   Future<void> _toggleStartStop() async {
@@ -351,7 +388,41 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
                   style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
                 ),
               )
-            else
+            else ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                      ),
+                      onPressed: _isSyncing ? null : _triggerChunkSync,
+                      icon: _isSyncing
+                          ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.cloud_upload_outlined, size: 16),
+                      label: Text(
+                        _isSyncing ? 'Sync...' : 'Synchroniser Chunks (${_syncProgress?.verifiedChunks ?? 0}/${_chunks.length})',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                      ),
+                      onPressed: _purgeVerifiedChunks,
+                      icon: const Icon(Icons.cleaning_services_outlined, size: 16),
+                      label: const Text('Purger Vérifiés', style: TextStyle(fontSize: 11)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
               ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -359,13 +430,21 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
                 separatorBuilder: (_, _) => const SizedBox(height: 6),
                 itemBuilder: (context, index) {
                   final chunk = _chunks[index];
+                  final record = _chunkRecords.cast<LocalChunkRecord?>().firstWhere(
+                        (r) => r?.chunk.chunkIndex == chunk.chunkIndex,
+                        orElse: () => null,
+                      );
+                  final syncStatus = record?.syncStatus ?? 'RECORDED';
+                  final isVerified = record?.isVerifiedServer ?? false;
                   final shortHash = chunk.sha256.length > 16
                       ? '${chunk.sha256.substring(0, 8)}...${chunk.sha256.substring(chunk.sha256.length - 8)}'
                       : chunk.sha256;
                   return Card(
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(4),
-                      side: const BorderSide(color: AppTheme.borderNeutral),
+                      side: BorderSide(
+                        color: isVerified ? AppTheme.statusGreen : AppTheme.borderNeutral,
+                      ),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -374,15 +453,17 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: AppTheme.primaryNavy.withValues(alpha: 0.08),
+                              color: isVerified
+                                  ? AppTheme.statusGreen.withValues(alpha: 0.1)
+                                  : AppTheme.primaryNavy.withValues(alpha: 0.08),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               '#${chunk.chunkIndex}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: AppTheme.primaryNavy,
+                                color: isVerified ? AppTheme.statusGreen : AppTheme.primaryNavy,
                               ),
                             ),
                           ),
@@ -391,14 +472,36 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  'SHA-256: $shortHash',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontFamily: 'monospace',
-                                    fontWeight: FontWeight.w600,
-                                    color: AppTheme.textPrimary,
-                                  ),
+                                Row(
+                                  children: [
+                                    Text(
+                                      'SHA-256: $shortHash',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontFamily: 'monospace',
+                                        fontWeight: FontWeight.w600,
+                                        color: AppTheme.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: isVerified
+                                            ? AppTheme.statusGreen.withValues(alpha: 0.12)
+                                            : AppTheme.surfaceSubtle,
+                                        borderRadius: BorderRadius.circular(3),
+                                      ),
+                                      child: Text(
+                                        syncStatus,
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w700,
+                                          color: isVerified ? AppTheme.statusGreen : AppTheme.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
@@ -411,13 +514,18 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
                               ],
                             ),
                           ),
-                          Icon(Icons.verified_outlined, size: 16, color: AppTheme.statusGreen),
+                          Icon(
+                            isVerified ? Icons.cloud_done : Icons.verified_outlined,
+                            size: 16,
+                            color: isVerified ? AppTheme.statusGreen : AppTheme.textMuted,
+                          ),
                         ],
                       ),
                     ),
                   );
                 },
               ),
+            ],
 
             // Timeline Gaps Section
             if (_gaps.isNotEmpty) ...[
