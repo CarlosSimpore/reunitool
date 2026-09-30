@@ -12,6 +12,7 @@ import '../../session/screens/meeting_details_screen.dart';
 import '../../session/screens/poc1_harness_screen.dart';
 import '../../session/widgets/assisted_marker_drawer.dart';
 import '../../actions/screens/my_actions_screen.dart';
+import '../../notifications/screens/inbox_screen.dart';
 import '../../legal/screens/privacy_policy_screen.dart';
 import '../../legal/screens/terms_of_service_screen.dart';
 
@@ -66,13 +67,28 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
   DeviceHealthSnapshot? _healthSnapshot;
   HardwareSafeguardStatus _safeguardStatus = HardwareSafeguardStatus.nominal;
 
+  // Ticket 14.2: In-App Inbox & unread counter tracking
+  int _unreadNotificationsCount = 0;
+  StreamSubscription<int>? _unreadNotificationsSub;
+
   @override
   void initState() {
     super.initState();
     _subscribeToInterruptionEvents();
     _subscribeToSyncEvents();
     _subscribeToSafeguardEvents();
+    _subscribeToNotificationEvents();
     _loadData();
+  }
+
+  void _subscribeToNotificationEvents() {
+    _unreadNotificationsSub = widget.repository.onUnreadNotificationsCountChanged?.listen((count) {
+      if (mounted) {
+        setState(() {
+          _unreadNotificationsCount = count;
+        });
+      }
+    });
   }
 
   void _subscribeToInterruptionEvents() {
@@ -116,6 +132,7 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
     _syncProgressSub?.cancel();
     _healthSnapshotSub?.cancel();
     _safeguardStatusSub?.cancel();
+    _unreadNotificationsSub?.cancel();
     super.dispose();
   }
 
@@ -152,6 +169,7 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
       List<ActionItem> actions = [];
       List<TimelineGap> gaps = [];
       ActiveCaptureSession? crashedSession;
+      int unreadCount = 0;
 
       // Détection Ticket 4.3 au lancement : session orpheline post-crash
       try {
@@ -170,6 +188,9 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
           }
         }
         actions = await widget.repository.getMyActions();
+        try {
+          unreadCount = await widget.repository.getUnreadNotificationsCount(tenantId: active.id);
+        } catch (_) {}
       }
       if (mounted) {
         setState(() {
@@ -180,6 +201,7 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
           _actions = actions;
           _sessionGaps = gaps;
           _crashedSession = crashedSession;
+          _unreadNotificationsCount = unreadCount;
           _isInterrupted = widget.repository.isCaptureInterrupted;
           _currentInterruptionReason = widget.repository.currentInterruptionReason;
           _isLoading = false;
@@ -737,6 +759,32 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
               ),
           ],
         ),
+        actions: [
+          IconButton(
+            key: const Key('btn_notification_bell'),
+            tooltip: 'Boîte de Réception ($_unreadNotificationsCount non lue(s))',
+            icon: Badge(
+              isLabelVisible: _unreadNotificationsCount > 0,
+              label: Text(
+                '$_unreadNotificationsCount',
+                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+              ),
+              backgroundColor: AppTheme.statusRed,
+              child: const Icon(Icons.notifications_outlined, color: AppTheme.primaryNavy, size: 22),
+            ),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => InboxScreen(
+                    repository: widget.repository,
+                    tenantId: _activeOrg?.id,
+                  ),
+                ),
+              ).then((_) => _loadData());
+            },
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
       drawer: _buildAppDrawer(),
       body: _isLoading
@@ -2144,6 +2192,44 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                 MaterialPageRoute(
                   builder: (_) => MyActionsScreen(
                     actions: _actions,
+                    repository: widget.repository,
+                    tenantId: _activeOrg?.id,
+                  ),
+                ),
+              ).then((_) => _loadData());
+            },
+          ),
+          ListTile(
+            key: const Key('drawer_item_inbox'),
+            leading: const Icon(Icons.inbox_outlined, size: 20),
+            title: Row(
+              children: [
+                const Text('Boîte de Réception', style: TextStyle(fontSize: 13)),
+                if (_unreadNotificationsCount > 0) ...[
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppTheme.statusRed,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '$_unreadNotificationsCount',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            onTap: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => InboxScreen(
                     repository: widget.repository,
                     tenantId: _activeOrg?.id,
                   ),

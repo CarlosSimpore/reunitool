@@ -43,6 +43,12 @@ class FakeMeetingRepository implements MeetingRepository {
   late final List<ActionItem> _inMemoryActions = _buildInitialActions();
   final List<ActionMutationAudit> _actionAudits = [];
   final List<LocalPurgeAuditRecord> _purgeAudits = [];
+  late final List<InboxNotificationItem> _inMemoryNotifications = _buildInitialNotifications();
+  final List<NotificationIntent> _emittedIntents = [];
+  final StreamController<int> _unreadNotificationsController = StreamController<int>.broadcast();
+
+  @override
+  Stream<int>? get onUnreadNotificationsCountChanged => _unreadNotificationsController.stream;
 
   @override
   DeviceHealthService get deviceHealthService => _deviceHealthService;
@@ -447,6 +453,193 @@ class FakeMeetingRepository implements MeetingRepository {
         updatedAt: DateTime.now().subtract(const Duration(days: 1)),
       ),
     ];
+  }
+
+  List<InboxNotificationItem> _buildInitialNotifications() {
+    final now = DateTime.now();
+    return [
+      InboxNotificationItem(
+        id: 'notif-001',
+        tenantId: 'org-001',
+        recipientId: 'usr-001',
+        eventType: NotificationEventType.actionAssigned,
+        title: 'Nouvelle action prioritaire assignée',
+        body: 'Steve, une action "Finaliser le plan média et valider les devis des prestataires" vous a été assignée avec échéance au 15/10/2026.',
+        meetingId: 'mtg-101',
+        meetingTitle: 'CODIR du 28/09/2026',
+        deepLink: 'reunitool://app/actions/act-001',
+        isRead: false,
+        createdAt: now.subtract(const Duration(hours: 3)),
+        actionId: 'act-001',
+        actionPriority: ActionPriority.high,
+        actorName: 'Mariam S.',
+      ),
+      InboxNotificationItem(
+        id: 'notif-002',
+        tenantId: 'org-001',
+        recipientId: 'usr-001',
+        eventType: NotificationEventType.approvalRequested,
+        title: 'Demande d\'approbation requise',
+        body: 'Le projet de procès-verbal pour la séance du 28/09/2026 attend votre visa officiel.',
+        meetingId: 'mtg-101',
+        meetingTitle: 'CODIR du 28/09/2026',
+        deepLink: 'reunitool://app/meetings/mtg-101',
+        isRead: false,
+        createdAt: now.subtract(const Duration(hours: 6)),
+        actorName: 'Claire D.',
+      ),
+      InboxNotificationItem(
+        id: 'notif-003',
+        tenantId: 'org-001',
+        recipientId: 'usr-001',
+        eventType: NotificationEventType.transcriptionReady,
+        title: 'Transcription audio prête',
+        body: 'La transcription et l\'alignement des locuteurs de la séance du 28/09/2026 sont terminés.',
+        meetingId: 'mtg-101',
+        meetingTitle: 'CODIR du 28/09/2026',
+        deepLink: 'reunitool://app/meetings/mtg-101',
+        isRead: true,
+        readAt: now.subtract(const Duration(hours: 12)),
+        createdAt: now.subtract(const Duration(hours: 14)),
+        actorName: 'Moteur ASR',
+      ),
+      InboxNotificationItem(
+        id: 'notif-004',
+        tenantId: 'org-001',
+        recipientId: 'usr-001',
+        eventType: NotificationEventType.invitationReceived,
+        title: 'Convocation reçue',
+        body: 'Vous êtes convoqué à la session statutaire ordinaire du Conseil d\'Administration.',
+        meetingId: 'mtg-101',
+        meetingTitle: 'CODIR du 28/09/2026',
+        deepLink: 'reunitool://app/meetings/mtg-101',
+        isRead: true,
+        readAt: now.subtract(const Duration(days: 1)),
+        createdAt: now.subtract(const Duration(days: 2)),
+        actorName: 'Secrétariat Général',
+      ),
+      InboxNotificationItem(
+        id: 'notif-005',
+        tenantId: 'org-001',
+        recipientId: 'usr-001',
+        eventType: NotificationEventType.published,
+        title: 'Procès-verbal officiel publié',
+        body: 'Le document officiel de la séance du 25/09/2026 a été signé et publié.',
+        meetingId: 'mtg-101',
+        meetingTitle: 'Conseil d\'Administration du 25/09/2026',
+        deepLink: 'reunitool://app/meetings/mtg-101',
+        isRead: true,
+        readAt: now.subtract(const Duration(days: 3)),
+        createdAt: now.subtract(const Duration(days: 4)),
+        actorName: 'Greffe & Direction',
+      ),
+    ];
+  }
+
+  @override
+  Future<List<InboxNotificationItem>> getInboxNotifications({String? tenantId, String? userId}) async {
+    if (simulateEmpty) return [];
+    if (tenantId != null) {
+      final active = await getActiveOrganization();
+      if (active != null && tenantId != active.id) {
+        throw NotificationTenantMismatchException('Tenant non autorisé : $tenantId');
+      }
+      return _inMemoryNotifications
+          .where((n) => n.tenantId == tenantId && (userId == null || n.recipientId == userId))
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    }
+    return List.unmodifiable(_inMemoryNotifications
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt)));
+  }
+
+  @override
+  Future<int> getUnreadNotificationsCount({String? tenantId, String? userId}) async {
+    final list = await getInboxNotifications(tenantId: tenantId, userId: userId);
+    return list.where((n) => !n.isRead).length;
+  }
+
+  @override
+  Future<InboxNotificationItem> markNotificationRead(MarkNotificationReadCommand command) async {
+    command.validate();
+    final activeOrg = await getActiveOrganization();
+    if (activeOrg == null || command.tenantId != activeOrg.id) {
+      throw NotificationTenantMismatchException('Accès refusé : tenant non autorisé (${command.tenantId})');
+    }
+
+    final index = _inMemoryNotifications.indexWhere((n) => n.id == command.notificationId);
+    if (index == -1) {
+      throw NotificationNotFoundException(command.notificationId);
+    }
+
+    final current = _inMemoryNotifications[index];
+    if (current.tenantId != command.tenantId) {
+      throw const NotificationTenantMismatchException();
+    }
+
+    final updated = current.copyWith(
+      isRead: command.isRead,
+      readAt: command.isRead ? DateTime.now() : null,
+    );
+    _inMemoryNotifications[index] = updated;
+
+    final unread = _inMemoryNotifications.where((n) => !n.isRead && n.tenantId == command.tenantId).length;
+    _unreadNotificationsController.add(unread);
+
+    return updated;
+  }
+
+  @override
+  Future<int> markAllNotificationsRead(MarkAllNotificationsReadCommand command) async {
+    command.validate();
+    final activeOrg = await getActiveOrganization();
+    if (activeOrg == null || command.tenantId != activeOrg.id) {
+      throw NotificationTenantMismatchException('Accès refusé : tenant non autorisé (${command.tenantId})');
+    }
+
+    int count = 0;
+    final now = DateTime.now();
+    for (int i = 0; i < _inMemoryNotifications.length; i++) {
+      final item = _inMemoryNotifications[i];
+      if (item.tenantId == command.tenantId && !item.isRead) {
+        _inMemoryNotifications[i] = item.copyWith(isRead: true, readAt: now);
+        count++;
+      }
+    }
+
+    _unreadNotificationsController.add(0);
+    return count;
+  }
+
+  @override
+  Future<NotificationIntent> emitNotificationIntent(NotificationIntent intent) async {
+    if (!intent.isConfidentialityCompliant) {
+      throw const NotificationValidationException('Confidentiality violation: intent leaks raw transcript or audio markers');
+    }
+    _emittedIntents.add(intent);
+
+    if (intent.channels.contains(NotificationChannel.inApp)) {
+      final inboxItem = InboxNotificationItem(
+        id: 'inbox-${intent.id}',
+        tenantId: intent.tenantId,
+        recipientId: intent.recipientId,
+        eventType: intent.eventType,
+        title: intent.title,
+        body: intent.body,
+        meetingId: intent.meetingId,
+        meetingTitle: intent.meetingTitle,
+        deepLink: intent.deepLink,
+        isRead: false,
+        createdAt: intent.createdAt,
+        actionId: intent.entityId,
+        actorName: intent.metadata['actorName'] as String?,
+      );
+      _inMemoryNotifications.insert(0, inboxItem);
+      final count = _inMemoryNotifications.where((n) => !n.isRead && n.tenantId == intent.tenantId).length;
+      _unreadNotificationsController.add(count);
+    }
+
+    return intent;
   }
 
   @override
@@ -1346,6 +1539,7 @@ class FakeMeetingRepository implements MeetingRepository {
   Future<void> dispose() async {
     await _mockInterruptionController.close();
     await _mockSyncProgressController.close();
+    await _unreadNotificationsController.close();
     if (_syncEngine != null) {
       await _syncEngine!.dispose();
     }

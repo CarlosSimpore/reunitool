@@ -71,6 +71,14 @@ abstract class MeetingRepository {
   DeviceProfile get deviceProfile;
   DeviceMatrixEvaluation get deviceMatrixEvaluation;
 
+  // Ticket 14.2: In-App Inbox & Notification Intents (Epic 14)
+  Future<List<InboxNotificationItem>> getInboxNotifications({String? tenantId, String? userId});
+  Future<int> getUnreadNotificationsCount({String? tenantId, String? userId});
+  Future<InboxNotificationItem> markNotificationRead(MarkNotificationReadCommand command);
+  Future<int> markAllNotificationsRead(MarkAllNotificationsReadCommand command);
+  Stream<int>? get onUnreadNotificationsCountChanged;
+  Future<NotificationIntent> emitNotificationIntent(NotificationIntent intent);
+
   Future<void> dispose();
 }
 
