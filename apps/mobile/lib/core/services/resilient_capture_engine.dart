@@ -125,6 +125,12 @@ class ResilientCaptureEngine {
   GapReason? get currentInterruptionReason => _currentInterruptionReason;
   Stream<bool> get onInterruptionChanged => _interruptionStateController.stream;
 
+  /// Retourne le temps écoulé en ms depuis le démarrage de la session (session_time_ms)
+  int get currentSessionElapsedMs {
+    if (_sessionStartTime == null) return 0;
+    return DateTime.now().difference(_sessionStartTime!).inMilliseconds;
+  }
+
   /// Starts a resilient capture session with periodic chunking.
   Future<void> startCapture({
     required String sessionId,
@@ -256,6 +262,7 @@ class ResilientCaptureEngine {
         localFilePath: chunkFilePath,
       );
 
+      if (_isStopping || !manifestDb.isOpen) return null;
       await manifestDb.insertChunk(sealedChunk, syncStatus: 'RECORDED');
 
       if (_isStopping || _activeSession == null || !manifestDb.isOpen) return sealedChunk;
@@ -275,6 +282,7 @@ class ResilientCaptureEngine {
         lastHeartbeatUtc: DateTime.now(),
       );
 
+      if (_isStopping || !manifestDb.isOpen) return sealedChunk;
       await manifestDb.saveActiveSession(_activeSession!);
 
       if (!_isStopping) {
@@ -284,6 +292,11 @@ class ResilientCaptureEngine {
       }
 
       return sealedChunk;
+    } catch (e) {
+      if (_isStopping || !manifestDb.isOpen) {
+        return null;
+      }
+      rethrow;
     } finally {
       _isRotating = false;
     }

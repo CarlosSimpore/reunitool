@@ -3,6 +3,7 @@ import '../models/models.dart';
 import '../services/audio_capture_device.dart';
 import '../services/device_health_service.dart';
 import '../services/fake_device_health_service.dart';
+import '../services/feature_flag_service.dart';
 import '../services/media_sync_backend.dart';
 import '../services/resilient_capture_engine.dart';
 import '../services/resumable_chunk_sync_engine.dart';
@@ -32,9 +33,14 @@ class FakeMeetingRepository implements MeetingRepository {
 
   final bool simulateChunkSync;
   final DeviceHealthService _deviceHealthService;
+  final FeatureFlagService _featureFlags;
+  final List<AssistedMarker> _inMemoryMarkers = [];
 
   @override
   DeviceHealthService get deviceHealthService => _deviceHealthService;
+
+  @override
+  FeatureFlagService get featureFlags => _featureFlags;
 
   ResumableChunkSyncEngine? get syncEngine => _syncEngine;
   MediaSyncBackend? get syncBackend => mediaSyncBackend;
@@ -51,7 +57,9 @@ class FakeMeetingRepository implements MeetingRepository {
     this.mediaSyncBackend,
     ActiveCaptureSession? initialCrashSession,
     DeviceHealthService? deviceHealthService,
-  }) : _deviceHealthService = deviceHealthService ?? FakeDeviceHealthService() {
+    FeatureFlagService? featureFlags,
+  })  : _deviceHealthService = deviceHealthService ?? FakeDeviceHealthService(),
+        _featureFlags = featureFlags ?? FeatureFlagService() {
     if (simulateChunkSync) {
       _mockSyncProgress = SessionSyncProgress(
         sessionId: 'sess-mock-sync-001',
@@ -752,6 +760,148 @@ class FakeMeetingRepository implements MeetingRepository {
     return [];
   }
 
+  // Ticket 4.6 : Assisted markers (SCR-M03)
+  @override
+  Future<AssistedMarker> addAssistedMarker(CreateMarkerCommand command) async {
+    // 1. Validation stricte de la commande sans champ invalide
+    command.validate();
+
+    // 2. Contrôle du feature flag
+    if (!_featureFlags.isAssistedMarkersEnabled) {
+      throw const FeatureFlagDisabledException('assisted_markers');
+    }
+
+    // 3. Contrôle de sécurité Tenant
+    final active = _captureEngine?.activeSession;
+    if (active != null && active.tenantId != command.tenantId) {
+      throw UnauthorizedTenantException(
+        'Accès non autorisé : le tenant "${command.tenantId}" ne correspond pas au tenant de la session en cours ("${active.tenantId}").',
+      );
+    }
+    if (_sessionsById.containsKey(command.sessionId)) {
+      final session = _sessionsById[command.sessionId];
+      if (session != null && session.tenantId != command.tenantId) {
+        throw UnauthorizedTenantException(
+          'Accès non autorisé : le tenant "${command.tenantId}" ne correspond pas à la session ("${session.tenantId}").',
+        );
+      }
+    }
+    const knownTenants = {'org-001', 'org-002'};
+    if (!knownTenants.contains(command.tenantId)) {
+      throw UnauthorizedTenantException(
+        'Accès non autorisé : tenant inconnu "${command.tenantId}".',
+      );
+    }
+
+    // 4. Idempotence : dédoublonnage strict par idempotency_key
+    if (manifestDb != null) {
+      final existing = await manifestDb!.getMarkerByIdempotencyKey(command.idempotencyKey);
+      if (existing != null) {
+        return existing;
+      }
+    } else {
+      final existing = _inMemoryMarkers.where((m) => m.idempotencyKey == command.idempotencyKey).firstOrNull;
+      if (existing != null) {
+        return existing;
+      }
+    }
+
+    // 5. Création de l'entité marqueur
+    final now = DateTime.now().toUtc();
+    final marker = AssistedMarker(
+      id: 'marker_${now.millisecondsSinceEpoch}_${command.type.toContractString().toLowerCase()}',
+      sessionId: command.sessionId,
+      meetingId: command.meetingId,
+      tenantId: command.tenantId,
+      type: command.type,
+      timestampMs: command.timestampMs,
+      createdAtUtc: now,
+      idempotencyKey: command.idempotencyKey,
+      label: command.label,
+      speakerId: command.speakerId ?? (command.type == MarkerType.speaker ? MarkerSpeakerConstants.unknownSpeakerId : null),
+      speakerName: command.speakerName ?? (command.type == MarkerType.speaker ? MarkerSpeakerConstants.unknownSpeakerName : null),
+      agendaItemId: command.agendaItemId,
+      agendaItemTitle: command.agendaItemTitle,
+      actionTitle: command.actionTitle,
+      actionAssignee: command.actionAssignee,
+      noteText: command.noteText,
+      metadata: command.metadata,
+      syncStatus: 'PENDING',
+    );
+
+    // 6. Persistance locale avec isolation absolue
+    try {
+      if (manifestDb != null) {
+        return await manifestDb!.insertMarker(marker);
+      } else {
+        final existingIndex = _inMemoryMarkers.indexWhere((m) => m.idempotencyKey == command.idempotencyKey);
+        if (existingIndex != -1) {
+          return _inMemoryMarkers[existingIndex];
+        }
+        _inMemoryMarkers.add(marker);
+        return marker;
+      }
+    } catch (_) {
+      // Règle d'or : L'enregistrement audio reste totalement indemne
+      rethrow;
+    }
+  }
+
+  @override
+  Future<List<AssistedMarker>> getAssistedMarkers(String sessionId) async {
+    if (manifestDb != null) {
+      return await manifestDb!.getMarkersForSession(sessionId);
+    }
+    return _inMemoryMarkers.where((m) => m.sessionId == sessionId).toList();
+  }
+
+  @override
+  Future<MarkerSyncResult> syncAssistedMarkers(String sessionId, {String? tenantId}) async {
+    final effectiveTenantId = tenantId ?? _captureEngine?.activeSession?.tenantId ?? _sessionsById[sessionId]?.tenantId ?? 'org-001';
+    final List<AssistedMarker> pending;
+
+    if (manifestDb != null) {
+      pending = await manifestDb!.getPendingMarkersForSession(sessionId);
+    } else {
+      pending = _inMemoryMarkers.where((m) => m.sessionId == sessionId && m.syncStatus == 'PENDING').toList();
+    }
+
+    if (pending.isEmpty) {
+      final allMarkers = await getAssistedMarkers(sessionId);
+      return MarkerSyncResult(
+        sessionId: sessionId,
+        totalMarkers: allMarkers.length,
+        syncedMarkers: allMarkers.where((m) => m.syncStatus == 'SYNCED').length,
+        pendingMarkers: 0,
+        isSuccess: true,
+        syncedAtUtc: DateTime.now().toUtc(),
+      );
+    }
+
+    final backend = mediaSyncBackend ?? FakeMediaSyncBackend();
+    final result = await backend.syncMarkers(
+      tenantId: effectiveTenantId,
+      sessionId: sessionId,
+      markers: pending,
+    );
+
+    if (result.isSuccess) {
+      if (manifestDb != null) {
+        for (final m in pending) {
+          await manifestDb!.updateMarkerSyncStatus(m.id, 'SYNCED');
+        }
+      } else {
+        for (int i = 0; i < _inMemoryMarkers.length; i++) {
+          if (_inMemoryMarkers[i].sessionId == sessionId) {
+            _inMemoryMarkers[i] = _inMemoryMarkers[i].copyWith(syncStatus: 'SYNCED');
+          }
+        }
+      }
+    }
+
+    return result;
+  }
+
   @override
   Future<void> dispose() async {
     await _mockInterruptionController.close();
@@ -765,6 +915,7 @@ class FakeMeetingRepository implements MeetingRepository {
     if (manifestDb != null) {
       await manifestDb!.close();
     }
+    _featureFlags.dispose();
     _deviceHealthService.dispose();
   }
 }

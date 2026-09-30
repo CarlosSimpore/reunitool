@@ -53,33 +53,47 @@ abstract class MediaSyncBackend {
     required int byteOffset,
     void Function(int bytesUploaded, int totalBytes)? onProgress,
   });
+
+  /// Synchronise les marqueurs assistés de manière idempotente vers le serveur
+  Future<MarkerSyncResult> syncMarkers({
+    required String tenantId,
+    required String sessionId,
+    required List<AssistedMarker> markers,
+  });
 }
+
 
 class FakeMediaSyncBackend implements MediaSyncBackend {
   final Map<String, List<int>> serverStorage = {};
   final Map<String, int> partialUploadedOffsets = {};
   final Map<String, VerifiedDurableReceipt> durableReceipts = {};
+  final Map<String, List<AssistedMarker>> serverMarkers = {};
 
   int? networkDropAfterBytes;
   bool shouldExpireNextUrl = false;
   bool shouldRejectChecksum = false;
+  bool shouldFailMarkerSync = false;
   int simulatedDelayMs = 0;
 
   int uploadAttemptsCount = 0;
   int requestUrlCount = 0;
   int queryOffsetCount = 0;
+  int markerSyncCount = 0;
 
   void reset() {
     serverStorage.clear();
     partialUploadedOffsets.clear();
     durableReceipts.clear();
+    serverMarkers.clear();
     networkDropAfterBytes = null;
     shouldExpireNextUrl = false;
     shouldRejectChecksum = false;
+    shouldFailMarkerSync = false;
     simulatedDelayMs = 0;
     uploadAttemptsCount = 0;
     requestUrlCount = 0;
     queryOffsetCount = 0;
+    markerSyncCount = 0;
   }
 
   String _chunkKey(String sessionId, int chunkIndex) => '${sessionId}_chunk_$chunkIndex';
@@ -221,5 +235,45 @@ class FakeMediaSyncBackend implements MediaSyncBackend {
 
     durableReceipts[key] = durableReceipt;
     return durableReceipt;
+  }
+
+  @override
+  Future<MarkerSyncResult> syncMarkers({
+    required String tenantId,
+    required String sessionId,
+    required List<AssistedMarker> markers,
+  }) async {
+    markerSyncCount++;
+    if (simulatedDelayMs > 0) {
+      await Future.delayed(Duration(milliseconds: simulatedDelayMs));
+    }
+
+    if (shouldFailMarkerSync) {
+      throw const OSError('Downstream markers ingestion service unavailable (HTTP 503)', 503);
+    }
+
+    final currentList = serverMarkers.putIfAbsent(sessionId, () => []);
+    int syncedCount = 0;
+
+    for (final marker in markers) {
+      // Idempotence : dédoublonnage par idempotencyKey
+      final idx = currentList.indexWhere((m) => m.idempotencyKey == marker.idempotencyKey);
+      if (idx >= 0) {
+        // Déjà présent côté serveur : replay idempotent sans duplication
+        syncedCount++;
+      } else {
+        currentList.add(marker.copyWith(syncStatus: 'SYNCED'));
+        syncedCount++;
+      }
+    }
+
+    return MarkerSyncResult(
+      sessionId: sessionId,
+      totalMarkers: markers.length,
+      syncedMarkers: syncedCount,
+      pendingMarkers: markers.length - syncedCount,
+      isSuccess: true,
+      syncedAtUtc: DateTime.now().toUtc(),
+    );
   }
 }

@@ -102,6 +102,7 @@ class LocalManifestDatabase {
 
   static Future<void> _ensureColumns(DatabaseExecutor db) async {
     try {
+      await _createTables(db);
       final info = await db.rawQuery('PRAGMA table_info(local_chunks)');
       final existingCols = info.map((r) => r['name'] as String).toSet();
       if (!existingCols.contains('uploaded_bytes')) {
@@ -185,6 +186,32 @@ class LocalManifestDatabase {
         updated_at_utc TEXT NOT NULL
       )
     ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS assisted_markers (
+        id TEXT PRIMARY KEY,
+        session_id TEXT NOT NULL,
+        meeting_id TEXT NOT NULL,
+        tenant_id TEXT NOT NULL,
+        type TEXT NOT NULL,
+        timestamp_ms INTEGER NOT NULL,
+        created_at_utc TEXT NOT NULL,
+        idempotency_key TEXT NOT NULL UNIQUE,
+        label TEXT,
+        speaker_id TEXT,
+        speaker_name TEXT,
+        agenda_item_id TEXT,
+        agenda_item_title TEXT,
+        action_title TEXT,
+        action_assignee TEXT,
+        note_text TEXT,
+        metadata_json TEXT,
+        sync_status TEXT NOT NULL DEFAULT 'PENDING'
+      )
+    ''');
+
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_assisted_markers_session ON assisted_markers(session_id)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_assisted_markers_idempotency ON assisted_markers(idempotency_key)');
   }
 
   Future<void> insertChunk(RecordingChunk chunk, {String syncStatus = 'RECORDED'}) async {
@@ -690,6 +717,76 @@ class LocalManifestDatabase {
       createdAt: DateTime.parse(r['created_at_utc'] as String),
       updatedAt: DateTime.parse(r['updated_at_utc'] as String),
     );
+  }
+
+  // Ticket 4.6 : Assisted markers persistence & idempotency
+  Future<AssistedMarker> insertMarker(AssistedMarker marker) async {
+    final db = _ensureDb();
+    // 1. Dédoublonnage strict par idempotency_key
+    final existing = await getMarkerByIdempotencyKey(marker.idempotencyKey);
+    if (existing != null) {
+      return existing;
+    }
+
+    await db.insert(
+      'assisted_markers',
+      marker.toSqliteMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    return marker;
+  }
+
+  Future<AssistedMarker?> getMarkerByIdempotencyKey(String idempotencyKey) async {
+    final db = _ensureDb();
+    final rows = await db.query(
+      'assisted_markers',
+      where: 'idempotency_key = ?',
+      whereArgs: [idempotencyKey],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return AssistedMarker.fromSqliteMap(rows.first);
+  }
+
+  Future<List<AssistedMarker>> getMarkersForSession(String sessionId) async {
+    final db = _ensureDb();
+    final rows = await db.query(
+      'assisted_markers',
+      where: 'session_id = ?',
+      whereArgs: [sessionId],
+      orderBy: 'timestamp_ms ASC, created_at_utc ASC',
+    );
+    return rows.map(AssistedMarker.fromSqliteMap).toList();
+  }
+
+  Future<List<AssistedMarker>> getPendingMarkersForSession(String sessionId) async {
+    final db = _ensureDb();
+    final rows = await db.query(
+      'assisted_markers',
+      where: 'session_id = ? AND sync_status = ?',
+      whereArgs: [sessionId, 'PENDING'],
+      orderBy: 'timestamp_ms ASC, created_at_utc ASC',
+    );
+    return rows.map(AssistedMarker.fromSqliteMap).toList();
+  }
+
+  Future<void> updateMarkerSyncStatus(String markerId, String syncStatus) async {
+    final db = _ensureDb();
+    await db.update(
+      'assisted_markers',
+      {'sync_status': syncStatus},
+      where: 'id = ?',
+      whereArgs: [markerId],
+    );
+  }
+
+  Future<int> getMarkersCountForSession(String sessionId) async {
+    final db = _ensureDb();
+    final count = Sqflite.firstIntValue(await db.rawQuery(
+      'SELECT COUNT(*) FROM assisted_markers WHERE session_id = ?',
+      [sessionId],
+    ));
+    return count ?? 0;
   }
 
   Future<void> close() async {

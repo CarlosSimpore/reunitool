@@ -10,6 +10,7 @@ import '../../../core/storage/local_manifest_database.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../session/screens/meeting_details_screen.dart';
 import '../../session/screens/poc1_harness_screen.dart';
+import '../../session/widgets/assisted_marker_drawer.dart';
 import '../../actions/screens/my_actions_screen.dart';
 import '../../legal/screens/privacy_policy_screen.dart';
 import '../../legal/screens/terms_of_service_screen.dart';
@@ -1392,6 +1393,58 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                 label: const Text('Consulter l\'Ordre du Jour & Documents', style: TextStyle(fontSize: 13)),
               ),
             ),
+            if (isSessionActive && _todayMeeting != null && _activeOrg != null) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  key: const Key('btn_home_assisted_console'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primaryNavy,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                  onPressed: () {
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
+                      ),
+                      builder: (ctx) => SafeArea(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            bottom: MediaQuery.of(ctx).viewInsets.bottom,
+                          ),
+                          child: AssistedMarkerDrawer(
+                            sessionId: _activeSession!.id,
+                            meetingId: _todayMeeting!.id,
+                            tenantId: _activeOrg!.id,
+                            repository: widget.repository,
+                            getCurrentTimestampMs: () =>
+                                widget.captureEngine?.currentSessionElapsedMs ?? 0,
+                            agendaPoints: _todayMeeting!.agendaPoints,
+                            participants: const [
+                              'Jean Dupont (Président)',
+                              'Mariam Ouedraogo (Secrétaire)',
+                              'Paul Martin (Commissaire aux comptes)',
+                            ],
+                            isRecording: !_isInterrupted,
+                            isInterrupted: _isInterrupted,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.tune_outlined, size: 16),
+                  label: const Text(
+                    'CONSOLE ASSISTED (SCR-M03) : MARQUAGE EN SÉANCE',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

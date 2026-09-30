@@ -1,5 +1,6 @@
 import '../models/models.dart';
 import '../services/device_health_service.dart';
+import '../services/feature_flag_service.dart';
 import '../services/resilient_capture_engine.dart';
 import '../storage/local_manifest_database.dart';
 
@@ -44,6 +45,13 @@ abstract class MeetingRepository {
   // Ticket 4.5: Low storage & battery safeguard states
   DeviceHealthService get deviceHealthService;
 
+  // Ticket 4.6: Assisted markers (SCR-M03)
+  FeatureFlagService get featureFlags;
+  Future<AssistedMarker> addAssistedMarker(CreateMarkerCommand command);
+  Future<List<AssistedMarker>> getAssistedMarkers(String sessionId);
+  Future<MarkerSyncResult> syncAssistedMarkers(String sessionId, {String? tenantId});
+
   Future<void> dispose();
+
 }
 

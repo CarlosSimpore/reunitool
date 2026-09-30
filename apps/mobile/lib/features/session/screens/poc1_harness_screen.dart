@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/models/models.dart';
+import '../../../core/repositories/fake_meeting_repository.dart';
+import '../../../core/repositories/meeting_repository.dart';
 import '../../../core/services/device_health_service.dart';
 import '../../../core/services/fake_device_health_service.dart';
 import '../../../core/services/media_sync_backend.dart';
@@ -8,11 +10,13 @@ import '../../../core/services/resilient_capture_engine.dart';
 import '../../../core/services/resumable_chunk_sync_engine.dart';
 import '../../../core/storage/local_manifest_database.dart';
 import '../../../core/theme/app_theme.dart';
+import '../widgets/assisted_marker_drawer.dart';
 
 class POC1CaptureHarnessScreen extends StatefulWidget {
   final ResilientCaptureEngine engine;
   final LocalManifestDatabase manifestDb;
   final DeviceHealthService? deviceHealthService;
+  final MeetingRepository? repository;
   final bool autoRefresh;
 
   const POC1CaptureHarnessScreen({
@@ -20,6 +24,7 @@ class POC1CaptureHarnessScreen extends StatefulWidget {
     required this.engine,
     required this.manifestDb,
     this.deviceHealthService,
+    this.repository,
     this.autoRefresh = true,
   });
 
@@ -45,12 +50,21 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
   DeviceHealthSnapshot? _healthSnapshot;
   HardwareSafeguardStatus _safeguardStatus = HardwareSafeguardStatus.nominal;
 
+  // Ticket 4.6: Assisted Markers (SCR-M03)
+  late final MeetingRepository _repository;
+  bool _isAssistedConsoleOpen = false;
+
   @override
   void initState() {
     super.initState();
     _deviceHealthService = widget.deviceHealthService ??
         widget.engine.deviceHealthService ??
         FakeDeviceHealthService();
+    _repository = widget.repository ??
+        FakeMeetingRepository(
+          manifestDb: widget.manifestDb,
+          deviceHealthService: _deviceHealthService,
+        );
     _healthSnapshot = _deviceHealthService.currentSnapshot;
     _safeguardStatus = _deviceHealthService.currentSafeguardStatus;
     _healthSub = _deviceHealthService.onHealthChanged.listen((snap) {
@@ -709,6 +723,64 @@ class _POC1CaptureHarnessScreenState extends State<POC1CaptureHarnessScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+
+            // Bouton d'accès au mode Assisted (SCR-M03 / EXPERIENCE.md 4.1)
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const Key('btn_open_assisted_console'),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: _isAssistedConsoleOpen ? AppTheme.surfaceSubtle : null,
+                      foregroundColor: AppTheme.primaryNavy,
+                      side: const BorderSide(color: AppTheme.primaryNavy),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _isAssistedConsoleOpen = !_isAssistedConsoleOpen;
+                      });
+                    },
+                    icon: Icon(
+                      _isAssistedConsoleOpen ? Icons.keyboard_arrow_up : Icons.tune_outlined,
+                      size: 16,
+                      color: AppTheme.primaryNavy,
+                    ),
+                    label: Text(
+                      _isAssistedConsoleOpen
+                          ? 'Masquer la console d\'assistance (Assisted)'
+                          : 'Afficher la console d\'assistance (Assisted)',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (_isAssistedConsoleOpen) ...[
+              const SizedBox(height: 12),
+              AssistedMarkerDrawer(
+                sessionId: active?.sessionId ?? _activeSessionId,
+                meetingId: active?.meetingId ?? 'meeting_poc1_test',
+                tenantId: active?.tenantId ?? 'tenant_gouv_01',
+                repository: _repository,
+                getCurrentTimestampMs: () => widget.engine.currentSessionElapsedMs,
+                agendaPoints: const [
+                  'Point 1 : Approbation du PV',
+                  'Point 2 : Gouvernance et conformité OHADA',
+                  'Point 3 : Examen des résolutions d\'investissement Q3',
+                  'Point 4 : Questions diverses et clôture',
+                ],
+                participants: const [
+                  'Jean Dupont (Président)',
+                  'Mariam Ouedraogo (Secrétaire)',
+                  'Paul Martin (Commissaire aux comptes)',
+                ],
+                onMarkerAdded: _refreshData,
+                isRecording: widget.engine.isRecording,
+                isInterrupted: widget.engine.isInterrupted,
+              ),
+            ],
             const SizedBox(height: 20),
 
             // Metrics Summary
