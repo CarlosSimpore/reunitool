@@ -262,10 +262,17 @@ class ResilientCaptureEngine {
   void _scheduleChunkRotation() {
     _chunkRotationTimer?.cancel();
     _chunkRotationTimer = Timer(_chunkDuration, () async {
-      if (_activeSession != null &&
-          !_stateMachine.isInterrupted &&
-          !_stateMachine.isStopping) {
-        await _sealCurrentChunkAndRotate();
+      try {
+        if (_activeSession != null &&
+            !_stateMachine.isInterrupted &&
+            !_stateMachine.isStopping &&
+            manifestDb.isOpen) {
+          await _sealCurrentChunkAndRotate();
+        }
+      } catch (e) {
+        if (!_stateMachine.isStopping && manifestDb.isOpen) {
+          rethrow;
+        }
       }
     });
   }
@@ -273,11 +280,17 @@ class ResilientCaptureEngine {
   void _startHeartbeat() {
     _heartbeatTimer?.cancel();
     _heartbeatTimer = Timer.periodic(const Duration(seconds: 2), (timer) async {
-      if (_activeSession != null && manifestDb.isOpen && !_stateMachine.isStopping) {
-        _activeSession = _activeSession!.copyWith(
-          lastHeartbeatUtc: DateTime.now(),
-        );
-        await manifestDb.saveActiveSession(_activeSession!);
+      try {
+        if (_activeSession != null && manifestDb.isOpen && !_stateMachine.isStopping) {
+          _activeSession = _activeSession!.copyWith(
+            lastHeartbeatUtc: DateTime.now(),
+          );
+          await manifestDb.saveActiveSession(_activeSession!);
+        }
+      } catch (e) {
+        if (!_stateMachine.isStopping && manifestDb.isOpen) {
+          rethrow;
+        }
       }
     });
   }

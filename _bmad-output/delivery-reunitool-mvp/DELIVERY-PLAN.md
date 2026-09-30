@@ -1,5 +1,7 @@
 # Reunitool — BMAD Delivery Strategy
 
+The [Multi-Agent Development Workflow](DEVELOPMENT-WORKFLOW.md) is mandatory for every Story, spike, fix and AI agent. This plan prioritizes work; it does not override the `dev` merge/dependency gates.
+
 ## 1. Delivery Strategy for 3 Developers
 
 The three streams are temporary delivery lanes, not permanent layer ownership:
@@ -113,7 +115,7 @@ The computed longest remaining chain is `1.1 → 1.2 → 1.4 → 13.1 → 2.1 �
 | 8.1 Web review queue | Jonas | after 1.3/1.16 | suggestion fixture | yes; no ASR/AI provider gate |
 | 1.9 Walking Skeleton integration | all, pairing | after tracer entries and 13.1 | truth commands, audit, shells | fake media/AI/renderer; no POC |
 
-The dependency is on an accepted contract or a narrow provider entry, not the completion of an entire Epic. A mock must pass the same consumer contract tests as the real adapter and be switchable by configuration. Cross-stream schema edits have one owner and a reviewed compatibility fixture.
+The dependency is on an accepted contract or a narrow provider entry, not the completion of an entire Epic. For real code it must be accepted **and merged into `origin/dev`**; `built`, review or an open PR is insufficient. An explicit approved mock may unblock only its bounded contract-first scope. A mock must pass the same consumer contract tests as the real adapter and be switchable by configuration. Cross-stream schema edits have one owner and a reviewed compatibility fixture.
 
 ### Story dependencies and handoff contracts
 
@@ -180,11 +182,11 @@ Exit: real structured suggestions remain non-authoritative; reconciliation creat
 
 ## 13. Definition of Ready
 
-A story is READY only when its objective and value are clear; UX surface is sufficiently specified; contract/schema is known or its contract story is in review; prerequisites are explicit; blocking POC is accepted; criteria and tests are executable; tenant/capability/data classification are known; migration/versioning impact is stated; no unresolved PO choice changes the implementation.
+A story is READY only when its objective and value are clear; UX surface is sufficiently specified; contract/schema is merged into `origin/dev` or an explicit approved mock bounds the work; every real-code predecessor is BMAD-accepted and merged into `dev`; blocking POC is accepted; criteria and tests are executable; tenant/capability/data classification are known; migration/versioning impact is stated; no unresolved PO choice changes the implementation. The agent must run the [pre-flight](DEVELOPMENT-WORKFLOW.md#2-pre-flight--before-any-code-change) after `git fetch origin`; a `tickets.py next` candidate is not automatically technically READY.
 
 ## 14. Definition of Done
 
-Implementation complete; unit/contract/integration/E2E evidence proportional to risk; lint/static analysis green; additive/expand-contract migration rehearsed where needed; RLS and capability tests pass; critical mutation audited; loading/empty/error/retry/conflict states covered; relevant logs/metrics/traces added without sensitive content; minimal module/contract docs updated; cross-stream review complete; CI green. Mobile capture additionally requires the POC-approved physical-device matrix.
+Implementation complete; unit/contract/integration/E2E evidence proportional to risk; lint/static analysis green; additive/expand-contract migration rehearsed against current `dev` where needed; RLS and capability tests pass; critical mutation audited; loading/empty/error/retry/conflict states covered; relevant logs/metrics/traces added without sensitive content; minimal module/contract docs updated; Story-branch PR to `dev` reviewed by another developer, required Integration Lead review complete, CI green and merge into `dev` verified. Only after human acceptance and merge may the ticket be marked `done`. Mobile capture additionally requires the POC-approved physical-device matrix.
 
 ## 15. Testing Expectations
 
@@ -192,11 +194,13 @@ Tests live in each story. Global fitness functions: FIT-01 AI isolation, FIT-02 
 
 ## 16. Branch / PR Strategy and Ownership
 
-Trunk-based development with short-lived feature branches, preferably under two days; small PRs aligned to one ticket; required CI and one reviewer outside the lead lane. CODEOWNERS may request review but must not create exclusive ownership. Each module has primary/secondary owners, critical changes are paired, and ownership rotates after the first capability cycle.
+The official branch model is `story|spike|fix branch → dev → milestone PR → main`. `dev` is the permanent daily integration branch; `main` is stable and receives no individual Story. No direct developer pushes to either integration branch. Every Story/POC has one branch and a small PR to `dev` using [the mandatory PR template](../../.github/pull_request_template.md). The agent fetches before starting, verifies merged dependencies, synchronizes again before PR, and stops after opening it; it never self-merges or marks `done`. The exact pre-flight, dependency, migration, contract, post-flight, review and hotfix rules live in [DEVELOPMENT-WORKFLOW.md](DEVELOPMENT-WORKFLOW.md).
+
+One non-author review and CI are required; Carlos joins structural reviews as Integration Lead, but is not the only reviewer. CODEOWNERS may request review but must not create exclusive ownership. Each module has primary/secondary owners, critical changes are paired, and ownership rotates after the first capability cycle.
 
 ## 17. WIP Limits
 
-Team WIP: three primary stories maximum (one per developer). Each developer may carry one review/assist item; no second primary ticket. POCs count as WIP. Pair instead of parallelizing when work touches the same schema/migration, the same capture state machine, confirmation/immutability invariants, or a shared contract changing under two consumers.
+Team WIP: three primary stories maximum (one per developer). Each developer may carry one review/assist item; no second primary ticket. Active POCs count as WIP; backlog assignments do not. A developer whose PR is open may review or pull a different independent READY ticket without waiting for all three developers, but a new agent run is required after its own PR. Pair instead of parallelizing when work touches the same schema/migration, the same capture state machine, confirmation/immutability invariants, or a shared contract changing under two consumers.
 
 ## 18. Feature Flags
 
@@ -248,10 +252,16 @@ The BMAD repo-store tree remains the specification and dependency source of trut
 | BMAD ticket | GitHub issue | Initial assignee | Pull condition |
 |---|---|---|---|
 | 1.1 workspace pins | [#1](https://github.com/Louiscarlos2508/reunitool/issues/1) | Carlos / DEV-A | J1 |
-| 1.12 Flutter shell | [#2](https://github.com/Louiscarlos2508/reunitool/issues/2) | Steve / DEV-B | 1.1 reviewed |
-| 1.13 React shell | [#3](https://github.com/Louiscarlos2508/reunitool/issues/3) | Jonas / DEV-C | 1.1 reviewed |
-| 15.1 POC-1 capture | [#4](https://github.com/Louiscarlos2508/reunitool/issues/4) | Steve / DEV-B | 1.2 and 1.12 accepted; then replaces #2 in WIP |
-| 15.2 POC-2 documents | [#5](https://github.com/Louiscarlos2508/reunitool/issues/5) | Jonas / DEV-C | 1.16 accepted; then replaces #3 in WIP |
-| 15.3 POC-3 extraction | [#6](https://github.com/Louiscarlos2508/reunitool/issues/6) | Carlos / DEV-A | 1.16 and consented evaluation corpus ready; then replaces #1 in WIP |
+| 1.12 Flutter shell | [#2](https://github.com/Louiscarlos2508/reunitool/issues/2) | Steve / DEV-B | 1.1 accepted and merged into dev |
+| 1.13 React shell | [#3](https://github.com/Louiscarlos2508/reunitool/issues/3) | Jonas / DEV-C | 1.1 accepted and merged into dev |
+| 15.1 POC-1 capture | [#4](https://github.com/Louiscarlos2508/reunitool/issues/4) | Steve / DEV-B | 1.2 and 1.12 accepted/merged; then replaces #2 in WIP |
+| 15.2 POC-2 documents | [#5](https://github.com/Louiscarlos2508/reunitool/issues/5) | Jonas / DEV-C | 1.16 accepted/merged; then replaces #3 in WIP |
+| 15.3 POC-3 extraction | [#6](https://github.com/Louiscarlos2508/reunitool/issues/6) | Carlos / DEV-A | 1.16 accepted/merged and consented corpus ready; then replaces #1 in WIP |
 
-Later GitHub issues are published at the pull/Ready boundary, with the BMAD reference and blocking predecessors, then assigned to the developer actually taking them. This preserves rotation and avoids a misleading mass-assignment of the full backlog.
+Later GitHub issues are published at the pull/Ready boundary, with the BMAD reference, blocking predecessors, expected `story|spike|fix` branch, PR target `dev` and status, then assigned to the developer actually taking them. This preserves rotation and avoids a misleading mass-assignment of the full backlog.
+
+## 24. Integration Waves and Branch Settings
+
+A wave is about one principal Story per developer, plus an optional enabler/POC. Each PR is reviewed and merged to `dev` separately as it becomes ready; then the team performs a short integration check on the combined `dev` (migrations, contracts, Walking Skeleton, security regressions) and selects the next coherent wave. Do not wait for an entire Epic. `DONE_FOR_DEPENDENTS` requires BMAD acceptance, PR merged into `dev`, and its migration/contract present on `origin/dev`; the [read-only helper](../../_bmad/custom/check_delivery_dependencies.py) fails closed when evidence is missing.
+
+`dev` was created from the validated `main` HEAD `bd254df`. GitHub still reports `main` as the default branch, and protection rules have not been applied. The PO/repository admin must set `dev` as default and configure the [recommended rulesets](DEVELOPMENT-WORKFLOW.md#10-github-coordination-and-protection) manually; the connected tool cannot safely change those settings. Until then, agents explicitly base branches and PRs on `dev`. Milestones alone use `dev → main` release PRs; main hotfixes must be forward-ported to `dev`.
