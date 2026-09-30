@@ -18,7 +18,7 @@ Deliver the validated Reunitool MVP as a controlled sequence from shared contrac
 
 ## Outcome
 
-Three developers can continuously deliver a demonstrable, secure path from meeting preparation through capture, evidence-backed human reconciliation, official publication, and N to N+1 action continuity without permanent layer ownership or late integration.
+Three developers can continuously deliver a demonstrable, secure path from meeting preparation through capture, evidence-backed human reconciliation, official publication, and N to N+1 action continuity without permanent layer ownership or late integration. Every AI-assisted Story follows a Story branch → reviewed PR → `dev` integration wave; only validated milestones progress from `dev` to stable `main`.
 
 ## Requirements
 
@@ -64,11 +64,13 @@ Capability and lifecycle boundaries inside one modular monolith plus specialized
 - design — _bmad-output/planning-artifacts/ux-designs/ux-reunitool-2026-09-28/DESIGN.md
 - architecture — _bmad-output/planning-artifacts/architecture/architecture-reunitool-2026-09-28/ARCHITECTURE-SPINE.md
 - baseline — commit f54c4a41d565cb6a507208651a10fff7b54e3628
+- multi-agent delivery protocol — _bmad-output/delivery-reunitool-mvp/DEVELOPMENT-WORKFLOW.md, sections 1–11 and AI DEVELOPMENT AGENT CONTRACT
 
 ## Notes
 
 - Decision: 2026-09-29 — Initial delivery leads are DEV-A Carlos for contracts/core, DEV-B Steve for mobile capture, and DEV-C Jonas for web/reconciliation; secondary ownership and rotation are mandatory.
-- Decision: 2026-09-29 — Trunk-based development with short-lived branches, small PRs, required CI, and cross-stream review.
+- Decision: 2026-09-29 — `dev` is the permanent daily integration branch from validated `main`; every Story/POC uses a dedicated branch from current `dev`, reviewed PR into `dev`, required CI and cross-stream review. Milestones alone use `dev → main`.
+- Decision: 2026-09-29 — A code dependency is available only after BMAD acceptance, PR merge into `dev`, and migration/contract presence on `origin/dev`; explicitly approved contract mocks permit bounded parallel work only. AI agents must fetch/pre-flight, sync/post-flight, open a PR, then stop without self-merging or marking done.
 - Decision: 2026-09-29 — WIP limit is one primary story per developer plus one review/assist item total per developer; spikes are visible work.
 - Decision: 2026-09-29 — Story points use 1/2/3/5 mapped to XS/S/M/L; any work larger than 5 must be split.
 - Assumption: The git-backed BMAD store is the system of record until the team explicitly selects a hosted tracker.
