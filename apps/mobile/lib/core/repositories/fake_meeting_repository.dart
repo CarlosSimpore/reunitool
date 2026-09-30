@@ -40,6 +40,9 @@ class FakeMeetingRepository implements MeetingRepository {
   final DeviceMatrixService _deviceMatrixService;
   final DeviceProfile _deviceProfile;
   final List<AssistedMarker> _inMemoryMarkers = [];
+  late final List<ActionItem> _inMemoryActions = _buildInitialActions();
+  final List<ActionMutationAudit> _actionAudits = [];
+  final List<LocalPurgeAuditRecord> _purgeAudits = [];
 
   @override
   DeviceHealthService get deviceHealthService => _deviceHealthService;
@@ -231,24 +234,217 @@ class FakeMeetingRepository implements MeetingRepository {
   }
 
   @override
-  Future<List<ActionItem>> getMyActions() async {
+  Future<List<ActionItem>> getMyActions({String? tenantId}) async {
     if (simulateEmpty) return [];
+    if (tenantId != null) {
+      final active = await getActiveOrganization();
+      if (active != null && tenantId != active.id) {
+        throw ActionTenantMismatchException('Tenant non autorisé : $tenantId');
+      }
+      return _inMemoryActions.where((a) => a.tenantId == tenantId).toList();
+    }
+    return List.unmodifiable(_inMemoryActions);
+  }
+
+  @override
+  Future<ActionItem> updateActionStatus(UpdateActionStatusCommand command) async {
+    command.validate();
+
+    final activeOrg = await getActiveOrganization();
+    if (activeOrg == null || command.tenantId != activeOrg.id) {
+      throw ActionTenantMismatchException('Accès refusé : tenant non autorisé (${command.tenantId})');
+    }
+
+    final index = _inMemoryActions.indexWhere((a) => a.id == command.actionId);
+    if (index == -1) {
+      throw ActionNotFoundException(command.actionId);
+    }
+
+    final currentAction = _inMemoryActions[index];
+    if (currentAction.tenantId != command.tenantId) {
+      throw const ActionTenantMismatchException();
+    }
+
+    if (currentAction.revision != command.expectedRevision) {
+      throw ActionStaleRevisionException(
+        currentRevision: currentAction.revision,
+        expectedRevision: command.expectedRevision,
+      );
+    }
+
+    final newRevision = currentAction.revision + 1;
+    final updatedAction = currentAction.copyWith(
+      status: command.newStatus,
+      revision: newRevision,
+      updatedAt: DateTime.now(),
+    );
+
+    _inMemoryActions[index] = updatedAction;
+
+    _actionAudits.add(
+      ActionMutationAudit(
+        actionId: command.actionId,
+        tenantId: command.tenantId,
+        actorId: command.actorId,
+        timestamp: DateTime.now(),
+        previousStatus: currentAction.status,
+        newStatus: command.newStatus,
+        revision: newRevision,
+      ),
+    );
+
+    return updatedAction;
+  }
+
+  @override
+  Future<ActionItem> updateActionProgressNote(UpdateActionProgressNoteCommand command) async {
+    command.validate();
+
+    final activeOrg = await getActiveOrganization();
+    if (activeOrg == null || command.tenantId != activeOrg.id) {
+      throw ActionTenantMismatchException('Accès refusé : tenant non autorisé (${command.tenantId})');
+    }
+
+    final index = _inMemoryActions.indexWhere((a) => a.id == command.actionId);
+    if (index == -1) {
+      throw ActionNotFoundException(command.actionId);
+    }
+
+    final currentAction = _inMemoryActions[index];
+    if (currentAction.tenantId != command.tenantId) {
+      throw const ActionTenantMismatchException();
+    }
+
+    if (currentAction.revision != command.expectedRevision) {
+      throw ActionStaleRevisionException(
+        currentRevision: currentAction.revision,
+        expectedRevision: command.expectedRevision,
+      );
+    }
+
+    final newRevision = currentAction.revision + 1;
+    final updatedAction = currentAction.copyWith(
+      progressNote: command.progressNote,
+      revision: newRevision,
+      updatedAt: DateTime.now(),
+    );
+
+    _inMemoryActions[index] = updatedAction;
+
+    _actionAudits.add(
+      ActionMutationAudit(
+        actionId: command.actionId,
+        tenantId: command.tenantId,
+        actorId: command.actorId,
+        timestamp: DateTime.now(),
+        previousProgressNote: currentAction.progressNote,
+        newProgressNote: command.progressNote,
+        revision: newRevision,
+      ),
+    );
+
+    return updatedAction;
+  }
+
+  @override
+  Future<List<ActionMutationAudit>> getActionAuditHistory(String actionId) async {
+    return List.unmodifiable(_actionAudits.where((a) => a.actionId == actionId));
+  }
+
+  List<ActionItem> _buildInitialActions() {
     return [
       ActionItem(
         id: 'act-001',
-        title: 'Finaliser la synthèse du procès-verbal de séance',
+        tenantId: 'org-001',
+        meetingId: 'meet-2026-09-28-codir',
+        meetingTitle: 'CODIR du 28/09/2026',
+        title: 'Finaliser le plan média et valider les devis des prestataires',
+        description: 'Préparer la recommandation finale pour validation en réunion suivante.',
+        assigneeId: 'usr-001',
         assigneeName: 'Steve Kader',
-        dueDate: DateTime.now().add(const Duration(days: 1)),
+        dueDate: DateTime.now().add(const Duration(days: 8)),
         priority: ActionPriority.high,
         status: ActionStatus.inProgress,
+        evidence: const ActionEvidenceAnchor(
+          meetingId: 'meet-2026-09-28-codir',
+          meetingTitle: 'CODIR du 28/09/2026',
+          sessionId: 'ses-001-codir',
+          audioStartOffsetMs: 864200,
+          audioEndOffsetMs: 882200,
+          audioDurationSeconds: 18,
+          label: 'Extrait source (18s)',
+          transcriptSnippet: 'Steve : "Je m\'engage à finaliser le plan média d\'ici le 15 octobre avec les devis chiffrés."',
+        ),
+        progressNote: 'Devis prestataires reçus et comparatif budgétaire consolidé.',
+        revision: 2,
+        createdAt: DateTime.now().subtract(const Duration(days: 2)),
+        updatedAt: DateTime.now().subtract(const Duration(hours: 4)),
       ),
       ActionItem(
         id: 'act-002',
-        title: 'Vérifier la conformité des mandats et quorum',
+        tenantId: 'org-001',
+        meetingId: 'meet-2026-09-28-codir',
+        meetingTitle: 'CODIR du 28/09/2026',
+        title: 'Transmettre le rapport d\'audit interne aux commissaires aux comptes',
+        description: 'Transmission officielle sous pli sécurisé des conclusions d\'audit.',
+        assigneeId: 'usr-001',
         assigneeName: 'Steve Kader',
         dueDate: DateTime.now().add(const Duration(days: 3)),
+        priority: ActionPriority.urgent,
+        status: ActionStatus.blocked,
+        evidence: const ActionEvidenceAnchor(
+          meetingId: 'meet-2026-09-28-codir',
+          meetingTitle: 'CODIR du 28/09/2026',
+          sessionId: 'ses-001-codir',
+          audioStartOffsetMs: 1204000,
+          audioEndOffsetMs: 1228000,
+          audioDurationSeconds: 24,
+          label: 'Extrait source (24s)',
+          transcriptSnippet: 'Président : "Le rapport d\'audit doit être transmis sous 72h aux commissaires."',
+        ),
+        progressNote: 'En attente des signatures de la commission de contrôle interne.',
+        revision: 1,
+        createdAt: DateTime.now().subtract(const Duration(days: 2)),
+        updatedAt: DateTime.now().subtract(const Duration(days: 1)),
+      ),
+      ActionItem(
+        id: 'act-003',
+        tenantId: 'org-001',
+        meetingId: 'meet-2026-09-25-ca',
+        meetingTitle: 'Conseil d\'Administration du 25/09/2026',
+        title: 'Vérifier la conformité des mandats et du quorum avant la prochaine AG',
+        description: 'Vérification juridique et statutaire des procurations reçues.',
+        assigneeId: 'usr-001',
+        assigneeName: 'Steve Kader',
+        dueDate: DateTime.now().add(const Duration(days: 5)),
         priority: ActionPriority.medium,
         status: ActionStatus.pending,
+        evidence: const ActionEvidenceAnchor(
+          meetingId: 'meet-2026-09-25-ca',
+          meetingTitle: 'Conseil d\'Administration du 25/09/2026',
+          audioDurationSeconds: 15,
+          label: 'Extrait source (15s)',
+        ),
+        revision: 1,
+        createdAt: DateTime.now().subtract(const Duration(days: 5)),
+        updatedAt: DateTime.now().subtract(const Duration(days: 5)),
+      ),
+      ActionItem(
+        id: 'act-004',
+        tenantId: 'org-001',
+        meetingId: 'meet-2026-09-20-copil',
+        meetingTitle: 'Comité de Pilotage du 20/09/2026',
+        title: 'Réviser la grille tarifaire des prestations régionales',
+        description: 'Harmonisation des tarifs territoriaux suite aux arbitrages du directoire.',
+        assigneeId: 'usr-001',
+        assigneeName: 'Steve Kader',
+        dueDate: DateTime.now().subtract(const Duration(days: 1)),
+        priority: ActionPriority.low,
+        status: ActionStatus.completed,
+        progressNote: 'Grille tarifaire mise à jour et diffusée aux directions opérationnelles.',
+        revision: 3,
+        createdAt: DateTime.now().subtract(const Duration(days: 10)),
+        updatedAt: DateTime.now().subtract(const Duration(days: 1)),
       ),
     ];
   }
@@ -794,6 +990,214 @@ class FakeMeetingRepository implements MeetingRepository {
       return await manifestDb!.getChunkRecordsForSession(sessionId);
     }
     return [];
+  }
+
+  // Ticket 13.3: Local purge eligibility & certified retention (Epic 13)
+  @override
+  Future<LocalPurgeEligibility> evaluateLocalPurgeEligibility(
+    String sessionId, {
+    String? tenantId,
+    bool simulateLegalHold = false,
+  }) async {
+    final activeOrg = await getActiveOrganization();
+    final effectiveTenant = tenantId ?? activeOrg?.id ?? 'org-001';
+
+    // 1. Isolation multi-tenant
+    if (activeOrg != null && effectiveTenant != activeOrg.id) {
+      return LocalPurgeEligibility(
+        sessionId: sessionId,
+        tenantId: effectiveTenant,
+        meetingId: 'unknown',
+        isEligible: false,
+        reason: PurgeRefusalReason.unauthorizedTenant,
+        totalChunks: 0,
+        verifiedChunks: 0,
+        hasActiveLegalHold: false,
+        signature: '',
+        evaluatedAt: DateTime.now().toUtc(),
+      );
+    }
+
+    // 2. Inspection des enregistrements du manifest local
+    int total = 0;
+    int verified = 0;
+    bool hasCorrupt = false;
+    bool hasAcceptedOnly = false;
+
+    if (manifestDb != null) {
+      final records = await manifestDb!.getChunkRecordsForSession(sessionId);
+      total = records.length;
+      if (total > 0) {
+        for (final r in records) {
+          if (r.syncStatus == 'VERIFIED_SERVER' && r.receipt is VerifiedDurableReceipt) {
+            final vr = r.receipt as VerifiedDurableReceipt;
+            if (vr.sha256Verified && vr.sha256 == r.chunk.sha256) {
+              verified++;
+            } else {
+              hasCorrupt = true;
+            }
+          } else if (r.syncStatus == 'ACCEPTED') {
+            hasAcceptedOnly = true;
+          } else if (r.syncStatus == 'CORRUPT' || r.isCorruptRejected) {
+            hasCorrupt = true;
+          }
+        }
+      }
+    } else if (_mockSyncProgress != null) {
+      total = _mockSyncProgress!.totalChunks;
+      verified = _mockSyncProgress!.verifiedChunks;
+      hasCorrupt = _mockSyncProgress!.corruptChunks > 0;
+      hasAcceptedOnly = _mockSyncProgress!.uploadedChunks > 0 && verified < total;
+    }
+
+    // 3. Règle de sûreté légale : Legal Hold bloque toute purge
+    if (simulateLegalHold) {
+      return LocalPurgeEligibility(
+        sessionId: sessionId,
+        tenantId: effectiveTenant,
+        meetingId: 'mtg-$sessionId',
+        isEligible: false,
+        reason: PurgeRefusalReason.activeLegalHold,
+        totalChunks: total,
+        verifiedChunks: verified,
+        hasActiveLegalHold: true,
+        signature: 'unsigned-hold-active',
+        evaluatedAt: DateTime.now().toUtc(),
+      );
+    }
+
+    // 4. Évaluation stricte de complétude et intégrité
+    if (hasCorrupt) {
+      return LocalPurgeEligibility(
+        sessionId: sessionId,
+        tenantId: effectiveTenant,
+        meetingId: 'mtg-$sessionId',
+        isEligible: false,
+        reason: PurgeRefusalReason.corruptChecksumMismatch,
+        totalChunks: total,
+        verifiedChunks: verified,
+        hasActiveLegalHold: false,
+        signature: '',
+        evaluatedAt: DateTime.now().toUtc(),
+      );
+    }
+
+    if (hasAcceptedOnly) {
+      return LocalPurgeEligibility(
+        sessionId: sessionId,
+        tenantId: effectiveTenant,
+        meetingId: 'mtg-$sessionId',
+        isEligible: false,
+        reason: PurgeRefusalReason.acceptedOnlyNotDurable,
+        totalChunks: total,
+        verifiedChunks: verified,
+        hasActiveLegalHold: false,
+        signature: '',
+        evaluatedAt: DateTime.now().toUtc(),
+      );
+    }
+
+    if (total == 0 || verified < total) {
+      return LocalPurgeEligibility(
+        sessionId: sessionId,
+        tenantId: effectiveTenant,
+        meetingId: 'mtg-$sessionId',
+        isEligible: false,
+        reason: PurgeRefusalReason.partialUpload,
+        totalChunks: total,
+        verifiedChunks: verified,
+        hasActiveLegalHold: false,
+        signature: '',
+        evaluatedAt: DateTime.now().toUtc(),
+      );
+    }
+
+    // 5. Éligibilité accordée : tous les chunks sont certifiés VERIFIED_DURABLE
+    return LocalPurgeEligibility(
+      sessionId: sessionId,
+      tenantId: effectiveTenant,
+      meetingId: 'mtg-$sessionId',
+      isEligible: true,
+      reason: PurgeRefusalReason.eligible,
+      totalChunks: total,
+      verifiedChunks: verified,
+      hasActiveLegalHold: false,
+      signature: 'sig-srv-cert-${sessionId.hashCode.toRadixString(16)}-${DateTime.now().millisecondsSinceEpoch}',
+      evaluatedAt: DateTime.now().toUtc(),
+    );
+  }
+
+  @override
+  Future<LocalPurgeResult> executeVerifiedLocalPurge(ExecuteLocalPurgeCommand command) async {
+    // 1. Validation de la commande et du jeton
+    command.validate();
+
+    final activeOrg = await getActiveOrganization();
+    if (activeOrg != null && command.tenantId != activeOrg.id) {
+      throw const LocalPurgeTenantMismatchException();
+    }
+
+    if (command.eligibilityToken.hasActiveLegalHold) {
+      throw const LocalPurgeLegalHoldException();
+    }
+
+    if (!command.eligibilityToken.isEligible || !command.eligibilityToken.isSignatureValid) {
+      throw LocalPurgeRefusalException(
+        command.eligibilityToken.reason,
+        'Purge refusée : jeton non éligible (${command.eligibilityToken.reason.label})',
+      );
+    }
+
+    // 2. Exécution de la purge physique locale des fichiers vérifiés
+    int purgedCount = 0;
+    int purgedBytes = 0;
+    final keys = <String>[];
+
+    if (manifestDb != null) {
+      final records = await manifestDb!.getChunkRecordsForSession(command.sessionId);
+      for (final r in records) {
+        if (r.canPurgeLocalFile && r.chunk.localFilePath?.isNotEmpty == true) {
+          purgedBytes += r.chunk.byteLength;
+          if (r.receipt is VerifiedDurableReceipt) {
+            keys.add((r.receipt as VerifiedDurableReceipt).storageKey);
+          }
+        }
+      }
+      purgedCount = await manifestDb!.purgeVerifiedChunksForSession(command.sessionId);
+    } else {
+      purgedCount = await purgeVerifiedChunks(command.sessionId);
+      purgedBytes = purgedCount * 1250;
+      keys.add('s3://reunitool-media/${command.tenantId}/${command.sessionId}/chunk_0.m4a');
+    }
+
+    // 3. Enregistrement immuable dans l'audit de rétention
+    final audit = LocalPurgeAuditRecord(
+      id: 'audit-purge-${DateTime.now().millisecondsSinceEpoch}',
+      sessionId: command.sessionId,
+      tenantId: command.tenantId,
+      actorId: command.actorId,
+      purgedChunksCount: purgedCount,
+      purgedBytes: purgedBytes,
+      purgedAt: DateTime.now().toUtc(),
+      serverReceiptStorageKeys: keys,
+    );
+    _purgeAudits.add(audit);
+
+    return LocalPurgeResult(
+      sessionId: command.sessionId,
+      tenantId: command.tenantId,
+      purgedChunksCount: purgedCount,
+      retainedChunksCount: 0,
+      purgedBytes: purgedBytes,
+      purgedAt: audit.purgedAt,
+      auditEntryId: audit.id,
+      isFullyPurged: true,
+    );
+  }
+
+  @override
+  Future<List<LocalPurgeAuditRecord>> getPurgeAudits(String sessionId) async {
+    return List.unmodifiable(_purgeAudits.where((a) => a.sessionId == sessionId));
   }
 
   // Ticket 4.6 : Assisted markers (SCR-M03)

@@ -11,7 +11,10 @@ abstract class MeetingRepository {
   Future<Organization?> getActiveOrganization();
   Future<List<Meeting>> getMeetings(String organizationId);
   Future<Meeting?> getTodayMeeting(String organizationId);
-  Future<List<ActionItem>> getMyActions();
+  Future<List<ActionItem>> getMyActions({String? tenantId});
+  Future<ActionItem> updateActionStatus(UpdateActionStatusCommand command);
+  Future<ActionItem> updateActionProgressNote(UpdateActionProgressNoteCommand command);
+  Future<List<ActionMutationAudit>> getActionAuditHistory(String actionId);
 
   // Ticket 3.2 & 3.7: Start Meeting Now & Real Capture Handoff
   Future<MeetingSession> startMeetingNow(StartMeetingCommand command);
@@ -48,6 +51,11 @@ abstract class MeetingRepository {
   Future<int> purgeVerifiedChunks(String sessionId);
   Future<bool> purgeChunkLocalFile(String sessionId, int chunkIndex);
   Future<List<LocalChunkRecord>> getSessionChunkRecords(String sessionId);
+
+  // Ticket 13.3: Local purge eligibility & certified retention (Epic 13)
+  Future<LocalPurgeEligibility> evaluateLocalPurgeEligibility(String sessionId, {String? tenantId, bool simulateLegalHold = false});
+  Future<LocalPurgeResult> executeVerifiedLocalPurge(ExecuteLocalPurgeCommand command);
+  Future<List<LocalPurgeAuditRecord>> getPurgeAudits(String sessionId);
 
   // Ticket 4.5: Low storage & battery safeguard states
   DeviceHealthService get deviceHealthService;

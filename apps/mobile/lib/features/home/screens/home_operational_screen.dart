@@ -639,7 +639,36 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
     final targetSessionId = _activeSession?.id ?? _lastConcludedSessionId;
     if (targetSessionId == null) return;
     try {
-      final purged = await widget.repository.purgeVerifiedChunks(targetSessionId);
+      final eligibility = await widget.repository.evaluateLocalPurgeEligibility(
+        targetSessionId,
+        tenantId: _activeOrg?.id,
+      );
+
+      if (!eligibility.isEligible) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Purge refusée : ${eligibility.reason.label}',
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+              backgroundColor: AppTheme.statusAmber,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+            ),
+          );
+        }
+        return;
+      }
+
+      final cmd = ExecuteLocalPurgeCommand(
+        sessionId: targetSessionId,
+        tenantId: _activeOrg?.id ?? 'org-001',
+        actorId: 'usr-operator',
+        eligibilityToken: eligibility,
+      );
+      final result = await widget.repository.executeVerifiedLocalPurge(cmd);
       final progress = await widget.repository.getSessionSyncProgress(targetSessionId);
       if (mounted) {
         setState(() {
@@ -649,7 +678,7 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '$purged segment(s) vérifié(s) purgé(s) localement en toute sécurité.',
+              '${result.purgedChunksCount} segment(s) vérifié(s) purgé(s) localement en toute sécurité.',
               style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
             ),
             backgroundColor: AppTheme.primaryNavy,
@@ -2021,9 +2050,13 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
         onTap: () {
           Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => MyActionsScreen(actions: _actions),
+              builder: (_) => MyActionsScreen(
+                actions: _actions,
+                repository: widget.repository,
+                tenantId: _activeOrg?.id,
+              ),
             ),
-          );
+          ).then((_) => _loadData());
         },
       ),
     );
@@ -2108,8 +2141,14 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
             onTap: () {
               Navigator.of(context).pop();
               Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => MyActionsScreen(actions: _actions)),
-              );
+                MaterialPageRoute(
+                  builder: (_) => MyActionsScreen(
+                    actions: _actions,
+                    repository: widget.repository,
+                    tenantId: _activeOrg?.id,
+                  ),
+                ),
+              ).then((_) => _loadData());
             },
           ),
           ListTile(
