@@ -1,4 +1,5 @@
 import '../models/models.dart';
+import '../services/audio_capture_device.dart';
 import '../services/device_health_service.dart';
 import '../services/device_matrix_service.dart';
 import '../services/feature_flag_service.dart';
@@ -12,10 +13,15 @@ abstract class MeetingRepository {
   Future<Meeting?> getTodayMeeting(String organizationId);
   Future<List<ActionItem>> getMyActions();
 
-  // Ticket 3.2: Start Meeting Now & Session Tracer Client Path
+  // Ticket 3.2 & 3.7: Start Meeting Now & Real Capture Handoff
   Future<MeetingSession> startMeetingNow(StartMeetingCommand command);
   Future<MeetingSession?> getActiveSession(String meetingId);
   Future<MeetingSession> concludeSession(String sessionId);
+
+  // Ticket 3.7 & Epic 4: Resilient Capture Engine & Local Manifest access
+  ResilientCaptureEngine? get captureEngine;
+  LocalManifestDatabase? get manifestDb;
+  AudioCaptureDevice? get audioCaptureDevice;
 
   // Ticket 4.1: Local Capture Manifest & Offline Recording
   Future<List<RecordingChunk>> getSessionChunks(String sessionId);

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
+import '../models/capture_exceptions.dart';
 import '../models/contracts/media_asset.dart';
 import '../models/contracts/timeline.dart';
 import '../models/device_health.dart';
@@ -223,7 +224,9 @@ class ResilientCaptureEngine {
     // 3. Permission microphone
     final hasPerm = await device.hasPermission();
     if (!hasPerm) {
-      throw StateError('Audio recording permission denied.');
+      throw const MicrophonePermissionDeniedException(
+        'Démarrage de la captation refusé : autorisation d\'accès au microphone non accordée.',
+      );
     }
 
     _chunkDuration = chunkDuration;
@@ -251,7 +254,25 @@ class ResilientCaptureEngine {
     );
 
     await manifestDb.saveActiveSession(_activeSession!);
-    await device.start(path: chunkFilePath);
+    try {
+      await device.start(path: chunkFilePath);
+    } catch (e) {
+      if (manifestDb.isOpen) {
+        await manifestDb.clearActiveSession(sessionId);
+      }
+      _activeSession = null;
+      _chunkRotationTimer?.cancel();
+      _heartbeatTimer?.cancel();
+      if (await sessionDir.exists()) {
+        try {
+          await sessionDir.delete(recursive: true);
+        } catch (_) {}
+      }
+      throw AudioRecorderUnavailableException(
+        'Démarrage de la captation refusé : enregistreur audio OS indisponible ou en conflit ($e).',
+        cause: e,
+      );
+    }
 
     _stateMachine.startRecording();
 

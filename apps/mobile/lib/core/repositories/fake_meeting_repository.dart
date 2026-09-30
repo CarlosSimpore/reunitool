@@ -15,8 +15,10 @@ class FakeMeetingRepository implements MeetingRepository {
   final bool simulateEmpty;
   final bool simulateOfflineManifest;
   final bool simulatePendingCrash;
+  @override
   final LocalManifestDatabase? manifestDb;
-   final AudioCaptureDevice? audioCaptureDevice;
+  @override
+  final AudioCaptureDevice? audioCaptureDevice;
   final String? baseStorageDirectory;
   final Duration chunkDuration;
   final MediaSyncBackend? mediaSyncBackend;
@@ -59,6 +61,9 @@ class FakeMeetingRepository implements MeetingRepository {
 
   ResumableChunkSyncEngine? get syncEngine => _syncEngine;
   MediaSyncBackend? get syncBackend => mediaSyncBackend;
+
+  @override
+  ResilientCaptureEngine? get captureEngine => _captureEngine;
 
   FakeMeetingRepository({
     this.simulateEmpty = false,
@@ -350,6 +355,7 @@ class FakeMeetingRepository implements MeetingRepository {
           'chunkDurationSec': chunkDuration.inSeconds,
           'storageDirectory': '${baseStorageDirectory ?? 'build/local_audio_storage'}/$sessionId',
           'claimRealRecording': !isSimulated,
+          'observedPersistence': true,
         },
       );
     } else {

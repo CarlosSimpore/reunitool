@@ -41,6 +41,7 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
   List<ActionItem> _actions = [];
   bool _isLoading = true;
   String? _currentSessionIdempotencyKey;
+  bool _isStartingCapture = false;
 
   // Ticket 4.2: Background & interruption gaps tracking
   StreamSubscription<bool>? _interruptionSub;
@@ -256,6 +257,8 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
   }
 
   Future<void> _onStartMeetingNow() async {
+    if (_isStartingCapture) return;
+
     if (_todayMeeting == null || _activeOrg == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -298,6 +301,8 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
       return;
     }
 
+    setState(() => _isStartingCapture = true);
+
     try {
       final command = StartMeetingCommand(
         meetingId: _todayMeeting!.id,
@@ -319,6 +324,14 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
         await _loadGapsAndInterruptionState();
         if (!mounted) return;
 
+        final isRealCapture = session.captureSources.any(
+          (s) => s.metadata['offlineFirst'] == true || s.metadata['observedPersistence'] == true,
+        );
+
+        final feedbackMessage = isRealCapture
+            ? 'Enregistrement de séance initialisé (Captation locale active • Persistance observée) [${session.id}]'
+            : 'Enregistrement de séance initialisé (Mode traceur client - Sans enregistrement réel) [${session.id}]';
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
@@ -327,7 +340,7 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Enregistrement de séance initialisé (Mode traceur client - Sans enregistrement réel) [${session.id}]',
+                    feedbackMessage,
                     style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                   ),
                 ),
@@ -361,6 +374,72 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
           ),
         );
       }
+    } on UnsupportedDeviceException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.phonelink_erase, color: Colors.white, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Démarrage refusé (Appareil non supporté) : ${e.message}',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: AppTheme.statusRed,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+    } on MicrophonePermissionDeniedException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.mic_off, color: Colors.white, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    e.message,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: AppTheme.statusRed,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
+    } on AudioRecorderUnavailableException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.error_outline, color: Colors.white, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    e.message,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: AppTheme.statusRed,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -374,6 +453,10 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
           ),
         );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isStartingCapture = false);
       }
     }
   }
@@ -400,6 +483,7 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
             _todayMeeting = updatedMeeting;
           }
         });
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -1348,6 +1432,7 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                         _activeSession!.captureSources.first.metadata['offlineFirst'] == true) ...[
                       const SizedBox(height: 6),
                       Container(
+                        key: const Key('badge_offline_capture_active'),
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
                           color: AppTheme.statusGreen.withValues(alpha: 0.1),
@@ -1359,9 +1444,18 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                             Icon(Icons.lock_clock_outlined, size: 14, color: AppTheme.statusGreen),
                             SizedBox(width: 6),
                             Expanded(
-                              child: Text(
-                                'Captation locale active • Découpage séquentiel (~60s) • Manifest scellé SHA-256 (Ticket 4.1)',
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.statusGreen),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Captation locale active • Découpage séquentiel (~60s) • Manifest scellé SHA-256 (Ticket 4.1)',
+                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.statusGreen),
+                                  ),
+                                  Text(
+                                    'Persistance observée au manifeste local SQLite (1er segment actif)',
+                                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.w500, color: AppTheme.statusGreen),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
@@ -1423,7 +1517,7 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
                             tenantId: _activeOrg!.id,
                             repository: widget.repository,
                             getCurrentTimestampMs: () =>
-                                widget.captureEngine?.currentSessionElapsedMs ?? 0,
+                                (widget.captureEngine ?? widget.repository.captureEngine)?.currentSessionElapsedMs ?? 0,
                             agendaPoints: _todayMeeting!.agendaPoints,
                             participants: const [
                               'Jean Dupont (Président)',
@@ -1806,24 +1900,32 @@ class _HomeOperationalScreenState extends State<HomeOperationalScreen> {
       children: [
         ElevatedButton.icon(
           key: const Key('btn_start_meeting_now'),
-          onPressed: isBlocked
+          onPressed: (isBlocked || _isStartingCapture)
               ? null
               : (_isInterrupted ? _onResumeAfterInterruption : _onStartMeetingNow),
-          icon: Icon(
-            isBlocked
-                ? Icons.block
-                : (isSessionActive
-                    ? (_isInterrupted ? Icons.play_arrow : Icons.sync)
-                    : Icons.fiber_manual_record),
-            color: isBlocked ? AppTheme.textMuted : Colors.white,
-            size: 18,
-          ),
+          icon: _isStartingCapture
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                )
+              : Icon(
+                  isBlocked
+                      ? Icons.block
+                      : (isSessionActive
+                          ? (_isInterrupted ? Icons.play_arrow : Icons.sync)
+                          : Icons.fiber_manual_record),
+                  color: isBlocked ? AppTheme.textMuted : Colors.white,
+                  size: 18,
+                ),
           label: Text(
-            isBlocked
-                ? (isSessionActive ? 'REPRISE BLOQUÉE (RESSOURCES CRITIQUES)' : 'DÉMARRAGE BLOQUÉ (SÉCURITÉ MATÉRIELLE)')
-                : (isSessionActive
-                    ? (_isInterrupted ? 'REPRENDRE APRÈS INTERRUPTION' : 'REPRENDRE LA SÉANCE EN COURS')
-                    : 'DÉMARRER MAINTENANT'),
+            _isStartingCapture
+                ? 'INITIALISATION DE LA CAPTATION...'
+                : (isBlocked
+                    ? (isSessionActive ? 'REPRISE BLOQUÉE (RESSOURCES CRITIQUES)' : 'DÉMARRAGE BLOQUÉ (SÉCURITÉ MATÉRIELLE)')
+                    : (isSessionActive
+                        ? (_isInterrupted ? 'REPRENDRE APRÈS INTERRUPTION' : 'REPRENDRE LA SÉANCE EN COURS')
+                        : 'DÉMARRER MAINTENANT')),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
