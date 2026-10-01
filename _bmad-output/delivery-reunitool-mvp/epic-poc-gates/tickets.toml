@@ -76,5 +76,6 @@ acceptance = ["Metrics include precision and recall, not acceptance rate alone."
 testing = ["Held-out evaluation set", "Repeated runs", "Schema validation and provenance span scoring"]
 edges = ["overlap", "unknown speaker", "implicit owner", "no due date", "non-conclusive debate"]
 security = ["Evaluation data has lawful basis/consent and provider retention policy is recorded."]
+notes = ["Carlos local-loop work may prepare the harness and schema using synthetic/curated fixtures only; fixtures are not evidence that the POC passed.", "Do not mark this spike done or accept POC-3 until a lawful/consented representative corpus, provider retention/data-processing review, held-out metrics and collective accept/rework/stop decision are recorded.", "If the approved corpus or data-governance decision is unavailable after harness preparation, set awaiting-operator/blocked and name the missing input; downstream POC-3 consumer Stories remain blocked."]
 architecture_refs = ["_bmad-output/planning-artifacts/architecture/architecture-reunitool-2026-09-28/ARCHITECTURE-SPINE.md sections 12, 21, 26, FIT-01"]
 ux_refs = ["_bmad-output/planning-artifacts/ux-designs/ux-reunitool-2026-09-28/EXPERIENCE.md sections 8-9"]

@@ -12,9 +12,10 @@ dev   ← daily team integration, permanent
 story/<BMAD-id>-<short-slug> | spike/<BMAD-id>-<short-slug> | fix/<BMAD-id>-<short-slug>
 ```
 
-- Start every normal Story, spike or fix from an updated `origin/dev`; target `dev` in its PR. Never implement or push directly on `main` or `dev`. One independent ticket per branch and PR. Examples: `story/1.12-flutter-shell`, `story/2.2-tenant-rls`, `spike/15.1-mobile-capture`.
+- For team PR work, start each Story, spike or fix from updated `origin/dev`, use one ticket branch and PR to `dev`. Never implement directly on `main` or `dev`. Carlos's loop is the local exception: it uses an isolated Story worktree based on local `dev` and merges only validated work back there. After fetching, confirm local `dev` contains the current `origin/dev`; if it is merely ahead because of accepted local-loop commits, preserve those commits for Carlos's dependency chain. If branches diverged or the remote has unreviewed structural changes, stop and reconcile first. Examples: `story/1.12-flutter-shell`, `story/2.2-tenant-rls`, `spike/15.1-mobile-capture`.
 - `dev` is the working default even if GitHub's repository default-branch setting still points to `main`. Never rely on GitHub's preselected PR base: select and verify `dev`.
 - `main` receives only validated milestone/release PRs from `dev`. The initial leads are Carlos/core, Steve/mobile and Jonas/web; ownership rotates, and reviewers come from another lane.
+- **Carlos's loop path:** isolated per-Story worktree → automatic merge into his local `dev`, without a PR or reviewer. This is not implementation directly on `dev`; it is loop merge-back. The local merge is sufficient for Carlos's next dependent Story. It is not yet available to other developers through `origin/dev`; team consumers fetch only after the resulting commits are published through the repository's normal sharing process. This is a local delivery choice, not a GitHub restriction on anyone.
 - Keep at most one primary Story or active POC per developer plus one review/assist item. An assigned GitHub issue is backlog coordination, not authorization to start.
 
 ## 2. Pre-flight — before any code change
@@ -24,21 +25,26 @@ story/<BMAD-id>-<short-slug> | spike/<BMAD-id>-<short-slug> | fix/<BMAD-id>-<sho
 3. Run `git fetch origin`. Confirm `origin/dev` exists and inspect its current SHA. Check dependency BMAD status, associated GitHub PR merge state, and that the merge commit is an ancestor of `origin/dev`. Review migrations/shared contracts that landed since the Story was planned. Use the dependency check below; `tickets.py next` alone is not sufficient.
 4. Classify each predecessor as `DEPENDENCY MERGED INTO DEV`, `DEPENDENCY CAN BE MOCKED` (approved, contract-bound scope only), or `DEPENDENCY NOT READY`. A branch, open PR, developer claim or BMAD `built` is **not** a satisfied code dependency. The POC report must be accepted before its production path is READY.
 5. Refine the ticket if needed using BMAD; make or update its implementation plan, including baseline revision, migrations/contracts, test evidence and dependency decisions. Check the Definition of Ready in the delivery plan. If a required choice, gate or real dependency is missing and no approved mock path exists, set `BLOCKED` with ticket, reason and expected PR; suggest the next genuinely READY ticket. Do not create contradictory local code.
-6. For a new branch only: `git switch dev`, `git pull --ff-only origin dev`, then `git switch -c story/<ID>-<slug>` (or `spike/` or `fix/`). Verify the merge base is the current `origin/dev`. If the branch already exists, fetch and integrate `origin/dev` under §4 before proceeding. Do not recreate it or lose work.
+6. For team PR work only, create a new branch after `git switch dev` and `git pull --ff-only origin dev`, then `git switch -c story/<ID>-<slug>` (or `spike/` or `fix/`); verify its base is current `origin/dev`. For Carlos's loop, bmad-loop creates the isolated Story worktree from local target `dev`; verify local `dev` contains fetched `origin/dev` and preserve any accepted local-only loop commits. If local and remote `dev` diverged, stop for reconciliation rather than silently rebasing or discarding either side. If a branch already exists, fetch and integrate the appropriate base under §4 before proceeding. Do not recreate it or lose work.
 
 If any mandatory pre-flight fact cannot be confirmed, STOP or mark BLOCKED; never silently assume readiness.
 
 ## 3. Dependency protocol — the authoritative gate
 
 ```text
-DONE_FOR_DEPENDENTS =
-  BMAD ticket accepted as done by human/integration owner
+DONE_FOR_TEAM_DEPENDENTS =
+  BMAD ticket accepted as done
   AND associated PR merged into dev
-  AND the merge commit present in origin/dev
+  AND the integration commit present in the consumer's dev base
   AND required migration/contract available and compatible on origin/dev
 ```
 
-For each `after = ["X.Y"]`, run the read-only dependency check documented in §11 and inspect the GitHub PR. After human acceptance, the integration owner records `integration_pr: <URL>`, `integration_pr_merged: true` and `integration_commit: <merge SHA>` in the predecessor's BMAD plan frontmatter, then marks it `done`; `tickets.py mark` preserves those extra fields. A BMAD `built`/`in-review` state, issue closure, branch existence or merely opened PR cannot satisfy this gate.
+For Carlos's own local queue, a local Story dependency is satisfied only after
+BMAD acceptance, successful isolated-worktree merge into local `dev`, and
+required migration/contract compatibility on that local branch. It is not a
+team dependency until published and verified on `origin/dev`.
+
+For each `after = ["X.Y"]`, run the read-only dependency check documented in §11. For PR integration, record its URL and merge SHA; for Carlos's loop path, record `integration_method: local-loop-merge` and the integrated commit SHA in the predecessor plan. The loop may mark `done` after a successful local merge and acceptance checks. Carlos may consume it from his local `dev`; other developers still require the commit on their `origin/dev`. A branch or open PR alone cannot satisfy either gate.
 
 An explicit `mock` field can allow **only** contract-first work against an approved schema, fake repository, fixture or mock server while the real predecessor is outstanding. Record the exact approved contract revision and the integration boundary in the plan/PR. The real adapter, migration or authoritative business state remains blocked until its predecessor is merged. If the ticket's mock permission is ambiguous, seek review; do not infer permission from the architecture.
 
@@ -62,7 +68,9 @@ SYNC DEV → READ STORY → CHECK DEPENDENCIES/POC → STORY BRANCH
 → OPEN OR UPDATE PR TO DEV → RETURN PR URL → STOP
 ```
 
-The agent updates its BMAD plan with test commands/results, migration and contract impact, implementation notes, known limitations, baseline revision and PR URL. It may reach `in-review`/`built`, never self-mark `done`. Finish with `git status -sb` and a clean/understood diff. Do not start another Story in the same agent run after opening the PR.
+For Carlos's loop path, replace the final PR step with `loop merge-back → verify local dev → update BMAD integration commit/status → STOP`. bmad-loop 0.13.0 supports the local merge-back. Other team members may continue using the PR path above.
+
+The agent updates its BMAD plan with test commands/results, migration and contract impact, implementation notes, known limitations, baseline revision and either PR URL or local merge commit SHA. The loop may mark `done` only after acceptance and the applicable integration is verified: a PR merge on `origin/dev` for team work, or successful isolated-worktree merge on Carlos's local `dev` for his local loop. Finish with `git status -sb` and a clean/understood diff. Do not start another Story in the same agent run after integration.
 
 Before the final push/PR: fetch again, assess `dev` drift, integrate it when dependencies or shared areas changed, validate forward migration and existing-data compatibility, run contract and full Story tests plus relevant regressions, and self-review the diff against the Story AC. No tests or physical-device evidence may be claimed without execution.
 
@@ -74,15 +82,15 @@ For Meeting, MeetingSession, CaptureSource, sync, Transcript, AISuggestion, Evid
 
 ## 7. Test and PR protocol
 
-One PR per Story or POC branch, **base `dev`**. A PR must use [the repository template](../../.github/pull_request_template.md) and state: BMAD ID, Epic/title, change summary, every AC checkbox, executed tests/results (physical devices when applicable), migration or `No migration`, shared-contract impact or `No shared contract changed`, RLS/capability/audit impact, consumed dependencies with PR/SHA, POC gate/result, risks and limitations. An unexecuted check remains unchecked.
+For PR-based Stories and POCs, use one PR per ticket branch, **base `dev`**. A PR must use [the repository template](../../.github/pull_request_template.md) and state: BMAD ID, Epic/title, change summary, every AC checkbox, executed tests/results (physical devices when applicable), migration or `No migration`, shared-contract impact or `No shared contract changed`, RLS/capability/audit impact, consumed dependencies with PR/SHA, POC gate/result, risks and limitations. An unexecuted check remains unchecked. Carlos's loop path skips the PR and records the same integration details plus the local merge SHA in its BMAD plan.
 
-Before opening, push only the ticket branch and verify the PR base. An AI agent does **not** merge its own PR. CI green and an agent's assertion are not human approval. Require at least one review from another developer. Carlos acts as Integration Lead for structural changes, not as exclusive reviewer. Strengthened Carlos/PO/integration review is required for DB migrations, shared contracts, RLS/auth, Meeting Record, CaptureSource/sync, truth tiering/Decision confirmation, deterministic documents, Rule Packs, official publication, and retention/destruction. Reviewers check architecture, backward compatibility, tenant isolation, migrations and already-integrated Stories.
+For PR-based work, push only the ticket branch, verify the PR base, and require the normal human review. Carlos's loop path has no PR or reviewer, but still must pass CI/test, migration, contract, tenant and security gates before local merge-back. This choice does not impose a special GitHub restriction on other developers. Carlos remains Integration Lead for structural changes; high-risk code still warrants pairing or post-integration review even when his local path is used.
 
-After human review and merge into `dev`, the integration owner verifies the criteria and records the PR URL/merge SHA in the BMAD plan, then may mark `done` via the ticketing workflow. Downstream agents fetch and refresh. A merged PR alone is not BMAD acceptance; BMAD `done` alone is not proof of code on `dev`.
+After PR merge or verified loop direct-push into `dev`, record the integration evidence and confirm the Story acceptance criteria. Downstream agents fetch and refresh. A merged PR alone is not BMAD acceptance; BMAD `done` alone is not proof of code on `dev`.
 
 ## 8. Integration waves and releases
 
-One wave is roughly one primary Story per Carlos, Steve and Jonas, possibly with a POC/enabler. PRs arrive asynchronously: a developer who finishes early reviews peers, pairs on a critical area or pulls another independent READY ticket. They never wait idly for an artificial simultaneous finish, nor bypass an unmet predecessor. After a coherent group merges, the team runs `dev` together: migrations, contract compatibility, Walking Skeleton, security regressions and defects. Decide the next wave before an entire Epic necessarily closes.
+One wave is roughly one primary Story per Carlos, Steve and Jonas, possibly with a POC/enabler. Carlos's loop merges completed worktrees into his local `dev`; other developers may use PRs or repository-authorized merge paths. Work completes asynchronously: a developer who finishes early reviews peers, pairs on a critical area or pulls another independent READY ticket. Nobody waits for an artificial simultaneous finish or bypasses an unmet predecessor. After a coherent group is present on shared `dev`, the team runs migrations, contract compatibility, Walking Skeleton and security regressions together. Decide the next wave before an entire Epic necessarily closes.
 
 Only at R0/R1/R2/R3 milestone validation does the Integration Lead propose `dev → main` as a release PR. Verify full integration, migrations, POC/quality gates, release checks and human approval. No individual Story PR targets `main`.
 
@@ -100,26 +108,26 @@ Recommended GitHub rulesets (apply manually only after confirming the actual CI 
 
 | Target | Rules |
 |---|---|
-| `dev` | block direct pushes; require PR, passing named CI checks, at least one non-author approval, resolved conversations and reasonably current branch; prohibit force-push/delete |
+| `dev` | Keep force-push/delete disabled and CI checks visible. Carlos's loop integrates locally; remote publishing remains a separate team operation. No actor-specific restriction on other developers is requested. |
 | `main` | same plus release PR from `dev`, full release checks and two-person approval including Integration Lead for structural/release changes; prohibit force-push/delete |
 
 Configure at **Repository Settings → Rules → Rulesets → New branch ruleset** for exact target `dev` and `main`. Verify admin/bypass and private-repository plan behavior on a harmless test PR before enforcing. Set **Repository Settings → General → Default branch → dev** if available; until then every agent explicitly selects `dev` for branch base/PR. This document does not claim those settings have already been applied.
 
-Verified on 2026-09-29: remote `dev` exists from `bd254df`, but GitHub still reports `main` as its default branch. The connected repository tool has no default-branch/ruleset mutation operation and local `gh` authentication is invalid; the PO/repository admin must apply and verify those settings manually. No branch protection was changed by this delivery-config PR.
+Verified on 2026-10-01: remote `dev` exists and GitHub repository metadata reports `dev` as the default branch. The connected GitHub integration lacks branch-protection administration access, and local `gh` authentication is invalid, so existing `dev`/`main` protections could not be inspected or changed. No branch protection was changed during this delivery-config update.
 
 ## 11. Read-only dependency check
 
-Run `python3 _bmad/custom/check_delivery_dependencies.py <BMAD-ID>` after `git fetch origin`; add `--verify-github` when `gh` is authenticated. It reads native BMAD `after` entries and each predecessor's plan, checks accepted status, reviewer-attested merged PR and whether its recorded `integration_commit` is an ancestor of `origin/dev`, and prints a conservative verdict. It does **not** replace migration/contract review. If the merge evidence has not yet been recorded or GitHub cannot be verified, the output remains NOT READY until a reviewer verifies and records it. An approved mock is reported separately, never silently treated as merged code.
+Run `python3 _bmad/custom/check_delivery_dependencies.py <BMAD-ID>` after `git fetch origin`; add `--verify-github` for PRs when `gh` is authenticated. It reads native BMAD `after` entries and each predecessor's plan, checks accepted status and that the recorded `integration_commit` is an ancestor of `origin/dev`; PRs also require merge attestation, while published loop commits use `integration_method: loop-direct-push`. This helper verifies the shared-team gate only; it cannot attest a local-only Carlos merge. For that case, inspect local `dev` ancestry and the loop's successful merge receipt. It does **not** replace migration/contract review. If evidence is missing or remote ancestry cannot be verified, the team dependency remains NOT READY. An approved mock is reported separately, never silently treated as merged code.
 
 ## AI DEVELOPMENT AGENT CONTRACT
 
-- I never implement directly on `dev` or `main`.
+- I never implement directly on `dev` or `main`; Carlos's loop may merge a completed, isolated Story worktree into local `dev`.
 - I always fetch before starting and verify the current branch and `origin/dev`.
 - I always read the BMAD Story, Epic, references, POC gate and every dependency.
 - I treat a code dependency as available only when accepted and merged into `dev`, unless an explicit approved contract/mock bounds my work.
 - I sync my branch when required dependencies land and never copy code from another developer's branch.
 - I never bypass POC gates, change shared contracts silently or introduce migrations without checking current `dev`.
 - I run Story tests and relevant regressions before the PR, and report only tests actually executed.
-- I push one Story per branch and open a PR targeting `dev`.
-- I do not merge my own PR or mark the Story `done`.
-- I return the PR URL and stop for human/integration review.
+- The default team path is one Story branch and PR to `dev`; Carlos may use his loop to merge locally without a PR/reviewer.
+- Local merge is enough for Carlos's local dependents once BMAD acceptance and migration/contract checks pass. Other developers require the integration commit on their `origin/dev`.
+- After local loop merge, report the commit SHA and tests, then stop. For PR-based work, return the PR URL and stop for review.

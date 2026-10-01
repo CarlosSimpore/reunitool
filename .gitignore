@@ -24,3 +24,12 @@ Thumbs.db
 !_bmad-output/
 !_bmad-output/**
 !_bmad-output/**/.*
+.bmad-loop/runs/
+.bmad-loop/cache/
+.bmad-loop/policy.toml
+.bmad-loop/profiles/
+.bmad-loop/bmad_loop_hook.py
+.codex/hooks.json
+_bmad/**/__pycache__/
+_bmad-output/implementation-artifacts/sprint-status.yaml
+_bmad/render/
