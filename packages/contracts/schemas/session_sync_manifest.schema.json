@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reunitool.com/schemas/session_sync_manifest.schema.json",
+  "title": "SessionSyncManifest",
+  "type": "object",
+  "required": [
+    "sessionId",
+    "meetingId",
+    "captureSourceId",
+    "totalChunks",
+    "totalDurationMs",
+    "totalByteLength",
+    "overallSyncState",
+    "chunks",
+    "createdAtUtc"
+  ],
+  "properties": {
+    "sessionId": { "type": "string" },
+    "meetingId": { "type": "string" },
+    "captureSourceId": { "type": "string" },
+    "totalChunks": { "type": "integer", "minimum": 0 },
+    "totalDurationMs": { "type": "integer", "minimum": 0 },
+    "totalByteLength": { "type": "integer", "minimum": 0 },
+    "overallSyncState": {
+      "type": "string",
+      "enum": [
+        "RECORDING_LOCAL",
+        "SYNC_PENDING",
+        "UPLOADING",
+        "SYNCED_DURABLE",
+        "FAILED_RETRYABLE",
+        "CORRUPT_REJECTED"
+      ]
+    },
+    "chunks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "sessionId",
+          "chunkIndex",
+          "sessionStartMs",
+          "sessionEndMs",
+          "durationMs",
+          "byteLength",
+          "sha256",
+          "sealedAtUtc"
+        ],
+        "properties": {
+          "sessionId": { "type": "string" },
+          "chunkIndex": { "type": "integer", "minimum": 0 },
+          "sessionStartMs": { "type": "integer", "minimum": 0 },
+          "sessionEndMs": { "type": "integer", "minimum": 0 },
+          "durationMs": { "type": "integer", "minimum": 0 },
+          "byteLength": { "type": "integer", "minimum": 0 },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "sealedAtUtc": { "type": "string", "format": "date-time" },
+          "localFilePath": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "createdAtUtc": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,9 @@
+{
+  "error": "CORRUPT_CHUNK_REJECTED",
+  "sessionId": "01923f4b-1234-7000-8000-000000000001",
+  "chunkIndex": 2,
+  "expectedSha256": "aaaa1111222233334444555566667777888899990000aaaabbbbccccddddeeee",
+  "actualSha256": "ffff9999888877776666555544443333222211110000ffffbbbbccccddddeeee",
+  "rejectedAtUtc": "2026-09-29T19:32:00.100Z",
+  "message": "Chunk payload checksum mismatch. File integrity check failed."
+}

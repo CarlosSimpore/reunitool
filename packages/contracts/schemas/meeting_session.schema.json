@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MeetingSession",
+  "type": "object",
+  "required": [
+    "id",
+    "meetingId",
+    "tenantId",
+    "sessionNumber",
+    "status",
+    "startedAt",
+    "captureSources",
+    "idempotencyKey",
+    "createdAt"
+  ],
+  "properties": {
+    "id": { "type": "string" },
+    "meetingId": { "type": "string" },
+    "tenantId": { "type": "string" },
+    "sessionNumber": { "type": "integer", "minimum": 1 },
+    "status": {
+      "type": "string",
+      "enum": ["ACTIVE", "PAUSED", "CONCLUDED", "CANCELLED"]
+    },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "endedAt": { "type": ["string", "null"], "format": "date-time" },
+    "captureSources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "sessionId", "type", "name", "isPrimary", "isMock", "adapterDescriptor"],
+        "properties": {
+          "id": { "type": "string" },
+          "sessionId": { "type": "string" },
+          "type": {
+            "type": "string",
+            "enum": ["MOBILE_MIC", "ROOM_MIC", "IMPORTED_AUDIO", "IMPORTED_TRANSCRIPT"]
+          },
+          "name": { "type": "string" },
+          "isPrimary": { "type": "boolean" },
+          "isMock": { "type": "boolean" },
+          "adapterDescriptor": { "type": "string" },
+          "metadata": { "type": "object" }
+        }
+      }
+    },
+    "idempotencyKey": { "type": "string" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" }
+  }
+}

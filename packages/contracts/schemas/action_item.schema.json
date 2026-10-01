@@ -1,0 +1,104 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://reunitool.gouv/contracts/action_item.schema.json",
+  "title": "ActionItem",
+  "description": "Schema for an authorized meeting action item with origin, lifecycle status, evidence anchor, and revision tracking.",
+  "type": "object",
+  "required": [
+    "id",
+    "tenantId",
+    "meetingId",
+    "meetingTitle",
+    "title",
+    "assigneeId",
+    "assigneeName",
+    "dueDate",
+    "priority",
+    "status",
+    "revision",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Unique identifier of the action item"
+    },
+    "tenantId": {
+      "type": "string",
+      "description": "Tenant organization identifier for strict multi-tenant isolation"
+    },
+    "meetingId": {
+      "type": "string",
+      "description": "Origin meeting identifier"
+    },
+    "meetingTitle": {
+      "type": "string",
+      "description": "Display title of the meeting where the action originated"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "Title or summary of the committed action"
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional extended context or description"
+    },
+    "assigneeId": {
+      "type": "string",
+      "description": "Identifier of the assigned user"
+    },
+    "assigneeName": {
+      "type": "string",
+      "description": "Display name of the assigned user"
+    },
+    "dueDate": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC due date"
+    },
+    "priority": {
+      "type": "string",
+      "enum": ["LOW", "MEDIUM", "HIGH", "URGENT"]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["OPEN", "IN_PROGRESS", "BLOCKED", "DONE", "CANCELLED"]
+    },
+    "evidence": {
+      "type": "object",
+      "properties": {
+        "meetingId": { "type": "string" },
+        "meetingTitle": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "audioStartOffsetMs": { "type": "integer", "minimum": 0 },
+        "audioEndOffsetMs": { "type": "integer", "minimum": 0 },
+        "audioDurationSeconds": { "type": "integer", "minimum": 0 },
+        "label": { "type": "string" },
+        "transcriptSnippet": { "type": "string" }
+      },
+      "required": ["meetingId"]
+    },
+    "progressNote": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "Optional bounded plain-text progress note added by the owner"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Monotonically increasing revision number for optimistic concurrency control"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": false
+}

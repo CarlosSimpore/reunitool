@@ -1,0 +1,12 @@
+{
+  "sessionId": "ses-2026-09-28-litigation-002",
+  "tenantId": "org-001",
+  "meetingId": "meet-2026-09-28-codir",
+  "isEligible": false,
+  "reason": "ACTIVE_LEGAL_HOLD",
+  "totalChunks": 4,
+  "verifiedChunks": 4,
+  "hasActiveLegalHold": true,
+  "signature": "unsigned-hold-active",
+  "evaluatedAt": "2026-09-28T18:50:00.000Z"
+}

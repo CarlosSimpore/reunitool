@@ -1,0 +1,12 @@
+{
+  "sessionId": "ses-2026-09-28-codir-001",
+  "tenantId": "org-001",
+  "meetingId": "meet-2026-09-28-codir",
+  "isEligible": true,
+  "reason": "ELIGIBLE",
+  "totalChunks": 4,
+  "verifiedChunks": 4,
+  "hasActiveLegalHold": false,
+  "signature": "sig-srv-cert-9f8a3c2e1b4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f",
+  "evaluatedAt": "2026-09-28T18:45:00.000Z"
+}

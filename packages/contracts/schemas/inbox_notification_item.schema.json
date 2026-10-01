@@ -1,0 +1,84 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://reunitool.gouv/contracts/inbox_notification_item.schema.json",
+  "title": "InboxNotificationItem",
+  "description": "User in-app inbox notification item with read status, meeting reference, and navigation deep link.",
+  "type": "object",
+  "required": [
+    "id",
+    "tenantId",
+    "recipientId",
+    "eventType",
+    "title",
+    "body",
+    "meetingId",
+    "meetingTitle",
+    "deepLink",
+    "isRead",
+    "createdAt"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Unique identifier of the in-app notification"
+    },
+    "tenantId": {
+      "type": "string",
+      "description": "Tenant organization identifier"
+    },
+    "recipientId": {
+      "type": "string",
+      "description": "User recipient identifier"
+    },
+    "eventType": {
+      "type": "string",
+      "enum": [
+        "ACTION_ASSIGNED",
+        "INVITATION_RECEIVED",
+        "APPROVAL_REQUESTED",
+        "TRANSCRIPTION_READY",
+        "PUBLISHED"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "body": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "meetingId": {
+      "type": "string"
+    },
+    "meetingTitle": {
+      "type": "string"
+    },
+    "deepLink": {
+      "type": "string"
+    },
+    "isRead": {
+      "type": "boolean"
+    },
+    "readAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "actionId": {
+      "type": "string"
+    },
+    "actionPriority": {
+      "type": "string"
+    },
+    "actorName": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,23 @@
+{
+  "id": "notif-intent-002",
+  "tenantId": "org-001",
+  "eventType": "PUBLISHED",
+  "recipientId": "usr-042",
+  "recipientEmail": "patrick.mensah@reunitool.gouv",
+  "recipientName": "Patrick Mensah",
+  "meetingId": "meet-2026-09-28-codir",
+  "meetingTitle": "CODIR du 28/09/2026",
+  "entityId": "doc-pv-001",
+  "title": "Procès-verbal officiel publié",
+  "body": "Le procès-verbal validé de la séance 'CODIR du 28/09/2026' a été publié et est disponible en consultation.",
+  "deepLink": "reunitool://app/meetings/meet-2026-09-28-codir",
+  "channels": ["IN_APP", "EMAIL"],
+  "priority": "NORMAL",
+  "status": "DELIVERED",
+  "metadata": {
+    "documentVersion": "1.0",
+    "signerCount": 4
+  },
+  "createdAt": "2026-09-29T10:00:00.000Z",
+  "processedAt": "2026-09-29T10:00:02.000Z"
+}

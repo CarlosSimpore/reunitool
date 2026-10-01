@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reunitool.com/schemas/upload_receipt.schema.json",
+  "title": "UploadReceipt",
+  "oneOf": [
+    {
+      "title": "AcceptedUploadReceipt",
+      "type": "object",
+      "required": [
+        "status",
+        "sessionId",
+        "chunkIndex",
+        "byteLength",
+        "receivedSha256",
+        "receivedAtUtc",
+        "message"
+      ],
+      "properties": {
+        "status": { "const": "ACCEPTED" },
+        "sessionId": { "type": "string" },
+        "chunkIndex": { "type": "integer", "minimum": 0 },
+        "byteLength": { "type": "integer", "minimum": 0 },
+        "receivedSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "receivedAtUtc": { "type": "string", "format": "date-time" },
+        "message": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    {
+      "title": "VerifiedDurableReceipt",
+      "type": "object",
+      "required": [
+        "status",
+        "sessionId",
+        "chunkIndex",
+        "storageKey",
+        "sha256Verified",
+        "sha256",
+        "byteLength",
+        "etag",
+        "verifiedAtUtc"
+      ],
+      "properties": {
+        "status": { "const": "VERIFIED_DURABLE" },
+        "sessionId": { "type": "string" },
+        "chunkIndex": { "type": "integer", "minimum": 0 },
+        "storageKey": { "type": "string" },
+        "sha256Verified": { "const": true },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "byteLength": { "type": "integer", "minimum": 0 },
+        "etag": { "type": "string" },
+        "verifiedAtUtc": { "type": "string", "format": "date-time" },
+        "isIdempotentReplay": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    }
+  ]
+}

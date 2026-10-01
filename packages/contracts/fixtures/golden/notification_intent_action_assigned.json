@@ -1,0 +1,24 @@
+{
+  "id": "notif-intent-001",
+  "tenantId": "org-001",
+  "eventType": "ACTION_ASSIGNED",
+  "recipientId": "usr-042",
+  "recipientEmail": "patrick.mensah@reunitool.gouv",
+  "recipientName": "Patrick Mensah",
+  "meetingId": "meet-2026-09-28-codir",
+  "meetingTitle": "CODIR du 28/09/2026",
+  "entityId": "act-001",
+  "title": "Nouvelle action assignée",
+  "body": "Une action avec échéance au 15/10/2026 vous a été assignée : 'Finaliser le plan média et valider les devis des prestataires'.",
+  "deepLink": "reunitool://app/actions/act-001",
+  "channels": ["IN_APP", "PUSH", "EMAIL"],
+  "priority": "HIGH",
+  "status": "DELIVERED",
+  "metadata": {
+    "actionPriority": "HIGH",
+    "dueDate": "2026-10-15T18:00:00.000Z",
+    "actorName": "Mariam S."
+  },
+  "createdAt": "2026-09-28T16:30:05.000Z",
+  "processedAt": "2026-09-28T16:30:06.000Z"
+}

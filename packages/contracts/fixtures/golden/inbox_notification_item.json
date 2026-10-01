@@ -1,0 +1,17 @@
+{
+  "id": "inbox-notif-001",
+  "tenantId": "org-001",
+  "recipientId": "usr-042",
+  "eventType": "ACTION_ASSIGNED",
+  "title": "Nouvelle action assignée",
+  "body": "Patrick, vous avez une nouvelle action prioritaire sur 'CODIR du 28/09/2026'.",
+  "meetingId": "meet-2026-09-28-codir",
+  "meetingTitle": "CODIR du 28/09/2026",
+  "deepLink": "reunitool://app/actions/act-001",
+  "isRead": false,
+  "readAt": null,
+  "createdAt": "2026-09-28T16:30:05.000Z",
+  "actionId": "act-001",
+  "actionPriority": "HIGH",
+  "actorName": "Mariam S."
+}

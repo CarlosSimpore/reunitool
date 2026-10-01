@@ -1,0 +1,61 @@
+{
+  "id": "01923f4b-tra-7000-8000-000000000001",
+  "meetingId": "01923f4b-meet-7000-8000-000000000001",
+  "sessionId": "01923f4b-1234-7000-8000-000000000001",
+  "captureSourceId": "01923f4b-cap-7000-8000-000000000001",
+  "sourceType": "MICROPHONE_RECORDING",
+  "hasAudio": true,
+  "mediaAssetId": "01923f4b-med-7000-8000-000000000001",
+  "language": "fr-FR",
+  "isLanguageUncertain": false,
+  "speakerClusters": [
+    {
+      "id": "01923f4b-spk-7000-8000-000000000001",
+      "clusterLabel": "Locuteur 1 (Président)",
+      "assignedParticipantId": "01923f4b-part-7000-8000-000000000001",
+      "isAnonymous": false,
+      "totalSpokenDurationMs": 45000
+    },
+    {
+      "id": "01923f4b-spk-7000-8000-000000000002",
+      "clusterLabel": "Locuteur 2 (Directeur Général)",
+      "assignedParticipantId": "01923f4b-part-7000-8000-000000000002",
+      "isAnonymous": false,
+      "totalSpokenDurationMs": 60000
+    }
+  ],
+  "segments": [
+    {
+      "id": "01923f4b-seg-7000-8000-000000000001",
+      "transcriptId": "01923f4b-tra-7000-8000-000000000001",
+      "segmentIndex": 0,
+      "timeRange": {
+        "startMs": 0,
+        "endMs": 14500
+      },
+      "speakerKind": "IDENTIFIED_CLUSTER",
+      "speakerClusterId": "01923f4b-spk-7000-8000-000000000001",
+      "text": "La séance du Conseil d'Administration est ouverte. Le quorum étant atteint, nous examinons le premier point.",
+      "confidenceScore": 0.98,
+      "words": [
+        { "word": "La", "startMs": 0, "endMs": 200, "confidence": 0.99 },
+        { "word": "séance", "startMs": 210, "endMs": 700, "confidence": 0.99 }
+      ]
+    },
+    {
+      "id": "01923f4b-seg-7000-8000-000000000002",
+      "transcriptId": "01923f4b-tra-7000-8000-000000000001",
+      "segmentIndex": 1,
+      "timeRange": {
+        "startMs": 15000,
+        "endMs": 32000
+      },
+      "speakerKind": "IDENTIFIED_CLUSTER",
+      "speakerClusterId": "01923f4b-spk-7000-8000-000000000002",
+      "text": "Je vous présente le rapport financier semestriel conforme aux normes OHADA révisées.",
+      "confidenceScore": 0.95
+    }
+  ],
+  "createdAtUtc": "2026-09-29T19:35:00.000Z",
+  "updatedAtUtc": "2026-09-29T19:35:00.000Z"
+}
