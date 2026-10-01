@@ -1,0 +1,12 @@
+{
+  "status": "VERIFIED_DURABLE",
+  "sessionId": "01923f4b-1234-7000-8000-000000000001",
+  "chunkIndex": 0,
+  "storageKey": "reunitool-media/tenant-ohada-corp/meet-2026-09-29/sess-01/chunks/chunk_0000.m4a",
+  "sha256Verified": true,
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "byteLength": 1048576,
+  "etag": "\"b10a8db164e0754105b7a99be72e3fe5\"",
+  "verifiedAtUtc": "2026-09-29T19:30:05.123Z",
+  "isIdempotentReplay": false
+}

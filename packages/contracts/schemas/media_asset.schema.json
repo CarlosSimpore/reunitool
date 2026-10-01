@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reunitool.com/schemas/media_asset.schema.json",
+  "title": "MediaAsset",
+  "type": "object",
+  "required": [
+    "id",
+    "tenantId",
+    "meetingId",
+    "sessionId",
+    "captureSourceId",
+    "storageUri",
+    "mimeType",
+    "byteLength",
+    "durationMs",
+    "sha256",
+    "integrityStatus",
+    "createdAt"
+  ],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "tenantId": { "type": "string" },
+    "meetingId": { "type": "string" },
+    "sessionId": { "type": "string" },
+    "captureSourceId": { "type": "string" },
+    "storageUri": { "type": "string" },
+    "mimeType": {
+      "type": "string",
+      "enum": [
+        "audio/mp4; codecs=\"mp4a.40.2\"",
+        "audio/ogg; codecs=opus",
+        "audio/aac",
+        "audio/wav"
+      ]
+    },
+    "byteLength": { "type": "integer", "minimum": 0 },
+    "durationMs": { "type": "integer", "minimum": 0 },
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "integrityStatus": {
+      "type": "string",
+      "enum": ["VERIFIED", "PENDING_VERIFICATION", "CORRUPTED"]
+    },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "retentionExpiresAt": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false
+}

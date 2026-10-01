@@ -1,0 +1,108 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://reunitool.gouv/contracts/notification_intent.schema.json",
+  "title": "NotificationIntent",
+  "description": "Outbox-backed notification intent emitted after committed lifecycle events (invitation, action assignment, approval request, processing completion, document publication).",
+  "type": "object",
+  "required": [
+    "id",
+    "tenantId",
+    "eventType",
+    "recipientId",
+    "meetingId",
+    "meetingTitle",
+    "title",
+    "body",
+    "deepLink",
+    "channels",
+    "status",
+    "createdAt"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Unique identifier of the notification intent"
+    },
+    "tenantId": {
+      "type": "string",
+      "description": "Tenant organization identifier for strict multi-tenant isolation"
+    },
+    "eventType": {
+      "type": "string",
+      "enum": [
+        "ACTION_ASSIGNED",
+        "INVITATION_RECEIVED",
+        "APPROVAL_REQUESTED",
+        "TRANSCRIPTION_READY",
+        "PUBLISHED"
+      ]
+    },
+    "recipientId": {
+      "type": "string",
+      "description": "Target recipient user identifier"
+    },
+    "recipientEmail": {
+      "type": "string"
+    },
+    "recipientName": {
+      "type": "string"
+    },
+    "meetingId": {
+      "type": "string",
+      "description": "Origin meeting identifier"
+    },
+    "meetingTitle": {
+      "type": "string",
+      "description": "Display title of the meeting"
+    },
+    "entityId": {
+      "type": "string",
+      "description": "Identifier of the referenced entity (e.g. action item ID or document ID)"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Privacy-safe preview title"
+    },
+    "body": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "Confidentiality-safe preview body without raw transcripts or sensitive audio data"
+    },
+    "deepLink": {
+      "type": "string",
+      "description": "Application deep link URI for in-app navigation"
+    },
+    "channels": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["IN_APP", "EMAIL", "PUSH"]
+      },
+      "minItems": 1
+    },
+    "priority": {
+      "type": "string",
+      "enum": ["LOW", "NORMAL", "HIGH", "URGENT"]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["PENDING", "DELIVERED", "FAILED", "DISCARDED"]
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "processedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": false
+}

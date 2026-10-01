@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://reunitool.gouv/contracts/local_purge_eligibility.schema.json",
+  "title": "LocalPurgeEligibility",
+  "description": "Schema for signed local purge eligibility certifying durable server storage and legal hold clearance before local file deletion.",
+  "type": "object",
+  "required": [
+    "sessionId",
+    "tenantId",
+    "meetingId",
+    "isEligible",
+    "reason",
+    "totalChunks",
+    "verifiedChunks",
+    "hasActiveLegalHold",
+    "signature",
+    "evaluatedAt"
+  ],
+  "properties": {
+    "sessionId": { "type": "string" },
+    "tenantId": { "type": "string" },
+    "meetingId": { "type": "string" },
+    "isEligible": { "type": "boolean" },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "ELIGIBLE",
+        "ACCEPTED_ONLY_NOT_DURABLE",
+        "PARTIAL_UPLOAD",
+        "CORRUPT_CHECKSUM_MISMATCH",
+        "ACTIVE_LEGAL_HOLD",
+        "UNAUTHORIZED_TENANT",
+        "UNKNOWN_SESSION"
+      ]
+    },
+    "totalChunks": { "type": "integer", "minimum": 0 },
+    "verifiedChunks": { "type": "integer", "minimum": 0 },
+    "hasActiveLegalHold": { "type": "boolean" },
+    "signature": { "type": "string" },
+    "evaluatedAt": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false
+}

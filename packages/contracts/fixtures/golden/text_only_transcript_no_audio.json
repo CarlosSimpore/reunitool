@@ -1,0 +1,28 @@
+{
+  "id": "01923f4b-tra-7000-8000-000000000002",
+  "meetingId": "01923f4b-meet-7000-8000-000000000002",
+  "sessionId": "01923f4b-1234-7000-8000-000000000002",
+  "captureSourceId": "01923f4b-cap-7000-8000-000000000002",
+  "sourceType": "IMPORTED_TRANSCRIPT_ONLY",
+  "hasAudio": false,
+  "mediaAssetId": null,
+  "language": "fr-FR",
+  "isLanguageUncertain": false,
+  "speakerClusters": [],
+  "segments": [
+    {
+      "id": "01923f4b-seg-7000-8000-000000000003",
+      "transcriptId": "01923f4b-tra-7000-8000-000000000002",
+      "segmentIndex": 0,
+      "timeRange": {
+        "startMs": 0,
+        "endMs": 10000
+      },
+      "speakerKind": "UNKNOWN",
+      "text": "Procès-verbal manuscrit transcrit par le secrétariat sans enregistrement acoustique.",
+      "confidenceScore": 1.0
+    }
+  ],
+  "createdAtUtc": "2026-09-29T19:40:00.000Z",
+  "updatedAtUtc": "2026-09-29T19:40:00.000Z"
+}
