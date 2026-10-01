@@ -186,7 +186,7 @@ A story is READY only when its objective and value are clear; UX surface is suff
 
 ## 14. Definition of Done
 
-Implementation complete; unit/contract/integration/E2E evidence proportional to risk; lint/static analysis green; additive/expand-contract migration rehearsed against current `dev` where needed; RLS and capability tests pass; critical mutation audited; loading/empty/error/retry/conflict states covered; relevant logs/metrics/traces added without sensitive content; minimal module/contract docs updated; Story-branch PR to `dev` reviewed by another developer, required Integration Lead review complete, CI green and merge into `dev` verified. Only after human acceptance and merge may the ticket be marked `done`. Mobile capture additionally requires the POC-approved physical-device matrix.
+Implementation complete; unit/contract/integration/E2E evidence proportional to risk; lint/static analysis green; additive/expand-contract migration rehearsed against current `dev` where needed; RLS and capability tests pass; critical mutation audited; loading/empty/error/retry/conflict states covered; relevant logs/metrics/traces added without sensitive content; minimal module/contract docs updated; then either a reviewed Story PR merged to `dev`, or Carlos's loop merges the isolated worktree into local `dev` with automated validation. His loop path has no human reviewer by request. Mark `done` only after the integration commit exists on the relevant `dev` base; remote team consumers require it on `origin/dev`. Mobile capture additionally requires the POC-approved physical-device matrix.
 
 ## 15. Testing Expectations
 
@@ -194,9 +194,9 @@ Tests live in each story. Global fitness functions: FIT-01 AI isolation, FIT-02 
 
 ## 16. Branch / PR Strategy and Ownership
 
-The official branch model is `story|spike|fix branch → dev → milestone PR → main`. `dev` is the permanent daily integration branch; `main` is stable and receives no individual Story. No direct developer pushes to either integration branch. Every Story/POC has one branch and a small PR to `dev` using [the mandatory PR template](../../.github/pull_request_template.md). The agent fetches before starting, verifies merged dependencies, synchronizes again before PR, and stops after opening it; it never self-merges or marks `done`. The exact pre-flight, dependency, migration, contract, post-flight, review and hotfix rules live in [DEVELOPMENT-WORKFLOW.md](DEVELOPMENT-WORKFLOW.md).
+The shared GitHub branch model is `story|spike|fix branch → dev → milestone PR → main`. `dev` is the permanent daily integration branch; `main` is stable and receives no individual Story. The normal shared path is one Story/POC branch and a PR to `dev` using [the repository template](../../.github/pull_request_template.md). Carlos's BMAD Loop path merges each isolated Story worktree into his local `dev` without PR/reviewer. This supports his sequential dependent work; other team members consume it after it is published to shared `origin/dev`. Other developers are not subject to a special GitHub prohibition and may use repository-authorized merge paths. The agent fetches before starting, verifies dependencies and stops after local merge or PR creation. The exact pre-flight, dependency, migration, contract, post-flight, review and hotfix rules live in [DEVELOPMENT-WORKFLOW.md](DEVELOPMENT-WORKFLOW.md).
 
-One non-author review and CI are required; Carlos joins structural reviews as Integration Lead, but is not the only reviewer. CODEOWNERS may request review but must not create exclusive ownership. Each module has primary/secondary owners, critical changes are paired, and ownership rotates after the first capability cycle.
+For PR-based integration, require a non-author review and CI; Carlos joins structural reviews as Integration Lead, but is not the only reviewer. Carlos's local loop path omits PR/reviewer while retaining automated test, migration, contract and security gates. CODEOWNERS may request review but must not create exclusive ownership. Each module has primary/secondary owners, critical changes are paired, and ownership rotates after the first capability cycle.
 
 ## 17. WIP Limits
 
@@ -245,6 +245,10 @@ Only decisions that change MVP, UX, cost, security, architecture, or schedule re
 
 Implementation readiness verdict: **READY WITH GATES** for the M0 pull only. R1 and later stories become READY individually under the Definition of Ready; any production story marked `requires_poc` remains NOT READY until its gate is accepted. This document does not authorize implementation to start automatically.
 
+### Carlos Local BMAD Loop Queue
+
+For Carlos's own implementation run, `CARLOS-LOOP-SCOPE.md` defines a local execution projection over the existing tickets: Core/Trust/Backend plus shared backend enablers, excluding Steve's Flutter, Jonas's React, and real mobile handoff work. It does not change canonical ticket ownership, dependency status, or POC decisions. The projection orders Carlos-owned predecessors before consumers; an explicit mock enables only the ticket's bounded contract-first slice. Current POC-gated production stories remain blocked. The dry-run dispatch count is a queue size, not a claim that the complete MVP is implementation-ready.
+
 ## 23. GitHub Coordination Mirror — Initial Pull
 
 The BMAD repo-store tree remains the specification and dependency source of truth. GitHub issues are a small execution mirror, created only for the first assigned pull and the three explicit POC gates. All six are open/planned, not started; an assignee is a proposed lead, not permanent code ownership. Do not open all 95 issues or put six items simultaneously in progress.
@@ -262,6 +266,6 @@ Later GitHub issues are published at the pull/Ready boundary, with the BMAD refe
 
 ## 24. Integration Waves and Branch Settings
 
-A wave is about one principal Story per developer, plus an optional enabler/POC. Each PR is reviewed and merged to `dev` separately as it becomes ready; then the team performs a short integration check on the combined `dev` (migrations, contracts, Walking Skeleton, security regressions) and selects the next coherent wave. Do not wait for an entire Epic. `DONE_FOR_DEPENDENTS` requires BMAD acceptance, PR merged into `dev`, and its migration/contract present on `origin/dev`; the [read-only helper](../../_bmad/custom/check_delivery_dependencies.py) fails closed when evidence is missing.
+A wave is about one principal Story per developer, plus an optional enabler/POC. Stories integrate asynchronously: via PR or, for Carlos, local loop merge to `dev`; then the team performs a short integration check on shared `dev` (migrations, contracts, Walking Skeleton, security regressions) and selects the next coherent wave. Do not wait for an entire Epic. Carlos's local dependencies require BMAD acceptance and code present on his local `dev`; team dependencies additionally require the commit on `origin/dev` with migrations/contracts available. The [read-only helper](../../_bmad/custom/check_delivery_dependencies.py) checks the remote team gate.
 
-`dev` was created from the validated `main` HEAD `bd254df`. GitHub still reports `main` as the default branch, and protection rules have not been applied. The PO/repository admin must set `dev` as default and configure the [recommended rulesets](DEVELOPMENT-WORKFLOW.md#10-github-coordination-and-protection) manually; the connected tool cannot safely change those settings. Until then, agents explicitly base branches and PRs on `dev`. Milestones alone use `dev → main` release PRs; main hotfixes must be forward-ported to `dev`.
+`dev` was created from validated `main` HEAD `bd254df`. GitHub repository metadata now reports `dev` as the default branch. Protection settings could not be inspected or changed because the connected integration lacks branch-administration access and local `gh` authentication is invalid. Milestones alone use `dev → main` release PRs; main hotfixes must be forward-ported to `dev`.

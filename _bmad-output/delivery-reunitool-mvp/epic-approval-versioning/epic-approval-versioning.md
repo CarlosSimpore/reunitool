@@ -53,9 +53,9 @@ Included: submit, executive review, request changes, approve/publish, immutable 
 
 ## Multi-Agent Delivery Protocol
 
-Every Story/spike in this Epic inherits [DEVELOPMENT-WORKFLOW.md](../DEVELOPMENT-WORKFLOW.md) and the repository-wide `AGENTS.md`. Before modifying code, the agent fetches `origin`, reads the canonical Story/Epic and all `after` dependencies, checks POC/DoR, verifies real predecessors are accepted and merged into `origin/dev` (or records the exact approved mock boundary), and creates/updates one ticket branch from current `dev`. Branch pattern: `story/<id>-<slug>` or `spike/<id>-<slug>` for POCs; PR base: **`dev`**.
+This Epic and all its Stories inherit the repository-wide [Multi-Agent Development Workflow](../DEVELOPMENT-WORKFLOW.md) and `AGENTS.md`; these are the canonical pre-flight, dependency, test, integration and handoff rules. Do not duplicate or override them here.
 
-Before handoff, the agent refreshes `dev`, checks concurrent migrations/shared contracts, runs Story and regression tests, updates the BMAD plan to at most `in-review`/`built`, pushes the ticket branch, opens a reviewed PR to `dev`, returns its URL and **stops**. No direct push to `dev`/`main`, self-merge or self-marked `done`. A downstream code dependency is satisfied only after human BMAD acceptance, PR merge into `dev`, and required migration/contract availability on `origin/dev`.
+For Carlos local BMAD Loop, use the bounded Core/Trust/Backend scope in [CARLOS-LOOP-SCOPE.md](../CARLOS-LOOP-SCOPE.md). It permits isolated Story worktrees to merge into Carlos local `dev` only; it does not waive DoR, dependency or POC gates, authorize Flutter/React work, or publish to `origin`. Team PR-based delivery remains governed by the canonical workflow.
 
 ## Notes
 

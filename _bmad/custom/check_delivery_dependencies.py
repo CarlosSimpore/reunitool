@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Read-only, fail-closed BMAD dependency check against origin/dev.
 
-Run after `git fetch origin`. A human reviewer records integration_pr,
-integration_pr_merged: true, and integration_commit in a predecessor's BMAD
-plan only after its PR is merged to dev and the ticket is accepted as done.
-Use --verify-github when `gh` is authenticated to confirm the PR state live.
+Run after `git fetch origin`. Record integration_method (`pull-request` or
+`loop-direct-push`) and integration_commit in an accepted predecessor's BMAD
+plan. PR entries additionally require integration_pr and
+integration_pr_merged: true; direct loop pushes require the recorded commit to
+be present in origin/dev. Use --verify-github for PRs when `gh` is authenticated.
 """
 
 from __future__ import annotations
@@ -100,6 +101,7 @@ def main() -> int:
             predecessor = find_ticket(ref)
             meta = plan_frontmatter(predecessor["plan"])
             accepted = predecessor.get("status") == "done"
+            method = meta.get("integration_method", "pull-request")
             pr = meta.get("integration_pr", "")
             commit = meta.get("integration_commit", "")
             attested = meta.get("integration_pr_merged", "").lower() == "true"
@@ -107,18 +109,27 @@ def main() -> int:
                 "git", "merge-base", "--is-ancestor", commit, "refs/remotes/origin/dev"
             ).returncode == 0
             live_ok = True
-            live_detail = "not requested; reviewer attestation required"
-            if args.verify_github:
+            live_detail = "fetched origin/dev ancestry verified"
+            if method == "loop-direct-push":
+                attested = bool(accepted and ancestor)
+                live_detail = "direct-push commit must be present in freshly fetched origin/dev"
+            elif method != "pull-request":
+                live_ok = False
+                live_detail = f"unsupported integration_method: {method}"
+            elif args.verify_github:
                 live_ok, live_detail = github_pr_merged(pr, commit) if pr else (False, "No integration_pr recorded")
-            merged = bool(accepted and pr and attested and ancestor and live_ok)
+            elif accepted and pr and attested and ancestor:
+                live_detail = "not requested; stored PR attestation plus fetched origin/dev ancestry"
+            merged = bool(accepted and (method == "loop-direct-push" or pr) and attested and ancestor and live_ok)
             results.append(
                 {
                     "ticket": ref,
                     "verdict": "DEPENDENCY MERGED INTO DEV" if merged else "DEPENDENCY NOT READY",
                     "bmad_status": predecessor.get("status") or "planned",
                     "integration_pr": pr or None,
+                    "integration_method": method,
                     "integration_commit": commit or None,
-                    "reviewer_attested_pr_merged": attested,
+                    "integration_attested": attested,
                     "commit_in_origin_dev": ancestor,
                     "github_check": live_detail,
                 }
