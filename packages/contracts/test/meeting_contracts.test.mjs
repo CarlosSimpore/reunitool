@@ -41,6 +41,16 @@ test("client meeting requests cannot supply tenant authority", () => {
     () => contracts.parseCreateMeetingRequest({ title: "Board", scheduledAt: "2026-09-28" }),
     /ISO-8601 date-time/,
   );
+  for (const scheduledAt of [
+    "2026-02-30T09:00:00.000Z",
+    "2026-09-28T24:00:00.000Z",
+    "2026-09-28T09:00:00.000+24:00",
+  ]) {
+    assert.throws(
+      () => contracts.parseCreateMeetingRequest({ title: "Board", scheduledAt }),
+      /ISO-8601 date-time/,
+    );
+  }
 });
 
 test("session start request derives tenant from auth and receives idempotency via header", () => {
@@ -58,6 +68,11 @@ test("session start request derives tenant from auth and receives idempotency vi
     () => contracts.parseStartMeetingSessionRequest({ ...request, meetingId: "must-be-in-path" }),
     /unsupported field/,
   );
+  for (const field of ["sourceType", "clientSessionId", "startedAt"]) {
+    assert.throws(
+      () => contracts.parseStartMeetingSessionRequest({ ...request, [field]: null }),
+    );
+  }
 });
 
 test("capabilities and idempotency keys follow the shared vocabulary", () => {
@@ -81,7 +96,7 @@ test("a session or source cannot cross the enclosing meeting boundary", () => {
   assert.throws(() => contracts.parseMeetingAggregate(wrongSession), /must belong to its session/);
 });
 
-test("v1 response parsers tolerate additive fields and missing optional session updatedAt", () => {
+test("v1 response parsers ignore additive fields and default optional session updatedAt", () => {
   const aggregate = structuredClone(fixture);
   aggregate.newAggregateField = "future";
   aggregate.organization.newOrganizationField = "future";
@@ -92,7 +107,11 @@ test("v1 response parsers tolerate additive fields and missing optional session 
 
   const parsed = contracts.parseMeetingAggregate(aggregate);
   assert.equal(parsed.sessions[0].updatedAt, parsed.sessions[0].createdAt);
-  assert.equal(parsed.meeting.newMeetingField, "future");
+  assert.equal(Object.hasOwn(parsed, "newAggregateField"), false);
+  assert.equal(Object.hasOwn(parsed.organization, "newOrganizationField"), false);
+  assert.equal(Object.hasOwn(parsed.meeting, "newMeetingField"), false);
+  assert.equal(Object.hasOwn(parsed.sessions[0], "newSessionField"), false);
+  assert.equal(Object.hasOwn(parsed.sessions[0].captureSources[0], "newSourceField"), false);
   assert.equal(Object.hasOwn(aggregate.sessions[0], "updatedAt"), false);
 });
 

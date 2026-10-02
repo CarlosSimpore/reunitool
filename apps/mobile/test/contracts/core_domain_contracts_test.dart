@@ -82,7 +82,7 @@ void main() {
     );
 
     test(
-      'v1 response decoders tolerate additive fields and optional updatedAt',
+      'v1 response decoders ignore additive fields and default optional updatedAt',
       () {
         final fixture = loadFixture('meeting_aggregate_v1.json');
         fixture['futureAggregateField'] = 'future';
@@ -104,6 +104,21 @@ void main() {
           aggregate.sessions.single.createdAt,
         );
         expect(aggregate.toJson().containsKey('futureAggregateField'), isFalse);
+        expect(
+          aggregate.organization.toJson().containsKey('futureField'),
+          isFalse,
+        );
+        expect(aggregate.meeting.toJson().containsKey('futureField'), isFalse);
+        expect(
+          aggregate.sessions.single.toJson().containsKey('futureField'),
+          isFalse,
+        );
+        expect(
+          aggregate.sessions.single.captureSources.first.toJson().containsKey(
+            'futureField',
+          ),
+          isFalse,
+        );
       },
     );
 
@@ -134,6 +149,19 @@ void main() {
         }),
         throwsFormatException,
       );
+      for (final scheduledAt in [
+        '2026-02-30T09:00:00.000Z',
+        '2026-09-28T24:00:00.000Z',
+        '2026-09-28T09:00:00.000+24:00',
+      ]) {
+        expect(
+          () => CreateMeetingRequestContract.fromJson({
+            'title': 'Board',
+            'scheduledAt': scheduledAt,
+          }),
+          throwsFormatException,
+        );
+      }
     });
 
     test(
@@ -159,6 +187,15 @@ void main() {
           }),
           throwsFormatException,
         );
+        for (final field in ['sourceType', 'clientSessionId', 'startedAt']) {
+          expect(
+            () => StartMeetingSessionRequestContract.fromJson({
+              ...fixture,
+              field: null,
+            }),
+            throwsFormatException,
+          );
+        }
         expect(
           () => StartMeetingSessionRequestContract.fromJson({
             ...fixture,
