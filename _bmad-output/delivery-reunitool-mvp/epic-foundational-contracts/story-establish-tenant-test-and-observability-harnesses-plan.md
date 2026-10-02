@@ -103,9 +103,9 @@ Source branch: `story/1.4-establish-tenant-test-observability-harnesses`, implem
   Evidence: `api:check` can pass with `REUNITOOL_TEST_DATABASE_URL` unset, skipping the only integration assertion of transaction-local tenant binding and cross-tenant isolation. Source: `verification-gap`.
 - [x] [Review][Patch] Assert request duration sum/count output in the metrics test [apps/api/test/health.test.ts:108]
   Evidence: the test checks totals and readiness but would still pass if both duration metrics disappeared. Source: `verification-gap`.
-- [ ] [Review][Patch] Add a repeatable local MinIO image/version/health smoke check [compose.yaml:33]
+- [x] [Review][Patch] Add a repeatable local MinIO image/version/health smoke check [compose.yaml:33]
   Evidence: the current image build, pinned executable version, and Compose health are recorded as a manual run; normal tests and `services:config` do not exercise them. Source: `verification-gap`.
-- [ ] [Review][Patch] Document maintenance review for the pinned Alpine base digest [docker/minio/Dockerfile:1]
+- [x] [Review][Patch] Document maintenance review for the pinned Alpine base digest [docker/minio/Dockerfile:1]
   Evidence: rebuilding keeps this digest fixed and will not pick up Alpine security updates; current documentation notes MinIO’s archived status but not base-image refresh review. Source: `blind-hunter`.
 - [x] [Review][Defer] Clarify fetch/rebase instructions for Carlos’s local-only path [_bmad-output/delivery-reunitool-mvp/DEVELOPMENT-WORKFLOW.md:56] — deferred: the correction edits the canonical development-workflow spec.
   Evidence: the local mode says not to fetch unless asked, while later unqualified instructions still say to fetch/integrate `dev` and permit rebasing onto `origin/dev`. Sources: `blind-hunter`.
