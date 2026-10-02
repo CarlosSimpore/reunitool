@@ -20,6 +20,7 @@
     "services:config": "docker compose config --quiet --no-interpolate",
     "services:up": "docker compose up -d postgres redis minio",
     "services:down": "docker compose down",
+    "services:minio:check": "node scripts/check-minio-compose.mjs",
     "db:migrate": "npm run migrate --workspace @reunitool/api",
     "db:migrate:down": "npm run migrate:down --workspace @reunitool/api",
     "db:migration:smoke": "npm run migration:smoke --workspace @reunitool/api"

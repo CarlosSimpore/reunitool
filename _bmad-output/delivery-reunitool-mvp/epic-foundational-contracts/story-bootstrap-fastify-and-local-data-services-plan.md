@@ -83,3 +83,13 @@ Implemented API/worker shells under `apps/api`, strict secret-safe config parsin
 The accepted architecture lists BullMQ `6.5.1`, but npm registry resolution returned `ETARGET` for `bullmq@6.5.1`. This Story avoids silently substituting another version and therefore leaves BullMQ job handling for an explicit engineering/architecture decision before a queue-consuming Story. Redis itself is present and health-checked.
 
 The implementation follow-up commit `ce50bba` on `fix/1.11-pinned-minio-dev-image` was merged into local `dev` at `83da6a01bb4ac067f2b2e985e973ecbda9b58b63`. No fetch or push was performed. Docker Hub has no exact upstream image tag, but the local wrapper uses the exact upstream release executable whose published package digests were verified. The wrapper is not represented as an upstream container image. The upstream MinIO repository was archived on 2026-04-25; this is an ongoing support/security risk for any future production use and must be reviewed before Pilot. The architecture-pinned Fastify/Kysely/MinIO versions remain unchanged. BullMQ 6.5.1 remains outside this Story's acceptance criteria and no substitute was installed. Story 1.11 was marked `done` after the user-directed acceptance check and the required tests/integration passed.
+
+## Code Review
+
+### 2026-10-02 — Review corrections
+
+- [x] Add `npm run services:minio:check`, a repeatable isolated Compose build/health/version smoke check for the pinned MinIO release and commit.
+- [x] Document that the pinned Alpine digest requires a security-advisory review and an explicit reviewed refresh; a routine rebuild does not update it.
+- `npm run services:minio:check` — PASS; Compose health became healthy and `minio --version` matched `RELEASE.2025-04-22T22-12-26Z` / `0d7408fc9969caf07de6a8c3a84f9fbb10a6739e`; temporary Compose resources were removed.
+- `npm run services:config` — PASS.
+- `git diff --check` — PASS.
