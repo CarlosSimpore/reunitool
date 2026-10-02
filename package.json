@@ -1,0 +1,20 @@
+{
+  "name": "reunitool-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Root tooling and workspace verification for Reunitool",
+  "engines": {
+    "node": ">=24.11.0 <25"
+  },
+  "workspaces": [
+    "packages/contracts"
+  ],
+  "scripts": {
+    "verify:workspace": "node scripts/verify-workspace.mjs",
+    "check:env": "node scripts/check-env.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "typescript": "5.9.2"
+  }
+}
