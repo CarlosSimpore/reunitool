@@ -3,8 +3,8 @@ title: 'Bootstrap Fastify and local data services'
 type: 'chore'
 ticket: '11'
 created: '2026-10-02'
-status: built
-baseline_revision: '647cf9c4f16ab4998079b695f519c0ead903e75e'
+status: in-progress
+baseline_revision: '177987a'
 route: 'full'
 route_source: 'manual'
 review: 'thorough'
@@ -14,7 +14,7 @@ context:
   - '{project-root}/_bmad-output/delivery-reunitool-mvp/DEVELOPMENT-WORKFLOW.md'
   - '{project-root}/_bmad-output/planning-artifacts/architecture/architecture-reunitool-2026-09-28/ARCHITECTURE-SPINE.md'
 warnings:
-  - 'The exact MinIO image tag RELEASE.2025-04-22T22-12-26Z could not be pulled from Docker Hub (access denied) or Quay (manifest absent); no replacement version was made. Full object-storage readiness remains blocked.'
+  - 'The upstream MinIO repository was archived on 2026-04-25. Docker Hub has no manifest for the exact image tag. The local workaround builds a clearly named Reunitool wrapper from the exact upstream release APK, with SHA-256 verification; this is not the upstream container image and receives no upstream image-layer/security maintenance.'
 deferred: []
 integration_method: local-merge-no-push
 integration_commit: e5fff22a5f2f774500a4230280ba8eafb199456e
@@ -30,7 +30,7 @@ integration_commit: e5fff22a5f2f774500a4230280ba8eafb199456e
 
 ## Boundaries & Constraints
 
-**Always:** Keep the modular-monolith/worker boundary; use Node 24, Fastify 5.12.1, Kysely 0.29.3, PostgreSQL 18, Redis 8 and additive/reversible migrations. Never print configuration values. Keep n8n peripheral and optional. This local Story branch is based on the local Story 1.1 commit because remote fetch/push is explicitly deferred by Carlos; it is not a claim that either Story is integrated into `dev`.
+**Always:** Keep the modular-monolith/worker boundary; use Node 24, Fastify 5.12.1, Kysely 0.29.3, PostgreSQL 18, Redis 8 and additive/reversible migrations. Never print configuration values. Keep n8n peripheral and optional. The MinIO executable must report exactly `RELEASE.2025-04-22T22-12-26Z` and upstream commit `0d7408fc9969caf07de6a8c3a84f9fbb10a6739e`; verify the release APK SHA-256 before installing it in the local wrapper. Do not call the wrapper an official MinIO image or publish it under the upstream image namespace.
 
 **Never:** Add domain endpoints/tables, production credentials, permissive DB defaults, public exposure, tenant-unsafe query helpers, deployment automation or an n8n runtime dependency. Do not claim local provider availability without an executed check.
 
@@ -39,7 +39,8 @@ integration_commit: e5fff22a5f2f774500a4230280ba8eafb199456e
 ## Code Map
 
 - `apps/api/` — Fastify API shell, worker shell, config validation, database/broker connections and migrations.
-- `compose.yaml` — loopback-only local PostgreSQL/Redis/MinIO services with required externally supplied secrets.
+- `compose.yaml` — loopback-only local PostgreSQL/Redis/MinIO services with required externally supplied secrets; MinIO is built locally as `reunitool/minio:<exact upstream release>`.
+- `docker/minio/Dockerfile` — reproducible wrapper around the exact upstream MinIO release package, with immutable base digest and per-architecture asset checksums.
 - `.env.example`, root workspace scripts and READMEs — safe local setup and runnable verification.
 - `packages/contracts/` — existing package; this Story consumes but does not redefine domain contracts.
 
@@ -49,6 +50,7 @@ integration_commit: e5fff22a5f2f774500a4230280ba8eafb199456e
 - [x] Implement fail-fast environment parsing; no value-bearing config is logged; readiness fails closed if required providers are unavailable.
 - [x] Add API and worker entry points with liveness/readiness probes and graceful shutdown; no business/domain/job handlers.
 - [x] Define loopback-bound PostgreSQL 18, Redis 8 and MinIO local services; require user-provided credentials and keep n8n optional/outside core startup.
+- [x] Build a clearly named local MinIO wrapper from the exact upstream release package, verifying amd64 and arm64 SHA-256 values before installation without changing the MinIO release.
 - [x] Implement Kysely migration discovery/up/down with explicit reversible migration files and a disposable-schema rehearsal command.
 - [x] Add automated tests for configuration errors, secret redaction, readiness failures, and clean workspace startup; provide a separate disposable PostgreSQL migration rehearsal.
 - [x] Document local commands, provider health, migration usage and recovery/cleanup steps.
@@ -61,15 +63,16 @@ integration_commit: e5fff22a5f2f774500a4230280ba8eafb199456e
 - `npm run api:check`
 - `npm run services:config`
 - `npm run db:migration:smoke` (requires local PostgreSQL only when explicitly invoked)
+- `docker compose build minio`; inspect image version and health; verify the API and worker readiness endpoints.
 - `git diff --check`
 
-**Executed:** `npm run api:check` PASS; `npm test` PASS (4 suites, 0 failures); `npm run verify:workspace` PASS on Node 24.11.0; `npm run check:env -- --sample` PASS; `npm run services:config` PASS; `git diff --check` PASS; PostgreSQL 18.2 and Redis 8.0.2 pulled and became healthy under rootless Docker; disposable Kysely migration `up/down` smoke PASS.
+**Executed:** `docker compose build minio` PASS; the exact x86_64 and aarch64 release package hashes match the published GitHub release API digests; the x86_64 binary reports `RELEASE.2025-04-22T22-12-26Z`, commit `0d7408fc9969caf07de6a8c3a84f9fbb10a6739e`, Go 1.24.2; `npm run services:up` PASS; `docker compose ps` shows PostgreSQL 18.2, Redis 8.0.2 and MinIO healthy; MinIO runs as UID 10001; API and worker `/health/ready` both returned `ready` for PostgreSQL, Redis and objectStorage; `npm test`, `api:check` with the real loopback RLS database, workspace/env checks, Compose config and migration smoke PASS.
 
-**Not executed / blocked:** MinIO `RELEASE.2025-04-22T22-12-26Z` cannot be pulled from the configured Docker Hub repository (`pull access denied`) and the same exact tag has no manifest at `quay.io/minio/minio`. No image/version substitution was made. Full API/worker readiness across all three providers is therefore not verified. The rootless Docker daemon is active; Postgres and Redis alone are healthy.
+**Not executed:** arm64 image build/runtime was not run on this amd64 host, although the official arm64 package hash and architecture metadata were independently verified.
 
 ## Dependency Decision
 
-- `after = [1.1]`: Story 1.1 was merged into local `dev` at `fd91342`; no remote fetch was performed by request. This Story's code was locally merged into `dev` at `e5fff22` after test and Postgres/Redis smoke evidence. The missing MinIO image remains an acceptance limitation, not a silently satisfied provider dependency.
+- `after = [1.1]`: Story 1.1 is present in local `dev` at `fd91342`; no remote fetch was performed by request. This Story's initial code was locally merged into `dev` at `e5fff22`; exact-release local MinIO wrapper and full readiness are verified on this completion branch.
 - POC gate: none for this local-provider foundation Story.
 - Story 1.2 is not required by this ticket and is intentionally not included in this branch base.
 
@@ -79,4 +82,4 @@ Implemented API/worker shells under `apps/api`, strict secret-safe config parsin
 
 The accepted architecture lists BullMQ `6.5.1`, but npm registry resolution returned `ETARGET` for `bullmq@6.5.1`. This Story avoids silently substituting another version and therefore leaves BullMQ job handling for an explicit engineering/architecture decision before a queue-consuming Story. Redis itself is present and health-checked.
 
-The Story is integrated into Carlos's local `dev` at `e5fff22`; no fetch or push was performed. Its status remains `built`, not `done`, because the exact MinIO image is unavailable and the complete three-provider readiness acceptance is unverified. The architecture-pinned Fastify/Kysely versions remain unchanged. BullMQ 6.5.1 also remains pending an explicit dependency availability/architecture decision; no substitute was installed.
+The Story was previously integrated into Carlos's local `dev` at `e5fff22`. This follow-up is on `fix/1.11-pinned-minio-dev-image`, based on `177987a`; no fetch or push was performed. Docker Hub has no exact upstream image tag, but the local wrapper uses the exact upstream release executable whose published package digests were verified. The wrapper is not represented as an upstream container image. The upstream MinIO repository was archived on 2026-04-25; this is an ongoing support/security risk for any future production use and must be reviewed before Pilot. The architecture-pinned Fastify/Kysely/MinIO versions remain unchanged. BullMQ 6.5.1 remains outside this Story's acceptance criteria and no substitute was installed.
