@@ -18,6 +18,8 @@ This package is a local engineering shell only. It exposes liveness/readiness an
 4. In separate terminals run `npm run api:dev` and `npm run worker:dev`. Both bind to loopback by default.
 5. Check `http://127.0.0.1:4100/health/live`, `/health/ready`, and `http://127.0.0.1:4101/health/ready`. Readiness reports provider state labels only; it never returns connection strings or provider error messages.
 
+Compose builds `reunitool/minio:RELEASE.2025-04-22T22-12-26Z` locally from the exact upstream release APK and verifies its per-architecture SHA-256 before installation. This is a Reunitool runtime wrapper, not an official MinIO container image; the MinIO source repository was archived in April 2026, so this pinned server version has no future upstream security maintenance. The first build needs access to GitHub release assets and Docker Hub's pinned Alpine base.
+
 ## Tenant and observability test harnesses
 
 Business queries must use `withTenantTransaction(db, authenticatedTenantId, callback)` from `src/tenancy/tenant-context.ts`. The helper accepts only UUIDs and sets `app.current_tenant_id` with transaction-local scope; callers must derive the tenant from authenticated server context, never directly from a request body. RLS policies must fail closed when the setting is absent.

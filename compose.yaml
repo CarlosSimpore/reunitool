@@ -31,7 +31,11 @@ services:
       retries: 12
 
   minio:
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    image: reunitool/minio:RELEASE.2025-04-22T22-12-26Z
+    pull_policy: build
+    build:
+      context: ./docker/minio
+      dockerfile: Dockerfile
     restart: unless-stopped
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
@@ -43,7 +47,7 @@ services:
     volumes:
       - reunitool-minio:/data
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/ready"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9000/minio/health/ready"]
       interval: 5s
       timeout: 3s
       retries: 12
