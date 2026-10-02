@@ -86,3 +86,35 @@ deferred: []
 ## Integration
 
 Source branch: `story/1.4-establish-tenant-test-observability-harnesses`, implementation commit `9670633`, based on local `dev` commit `bd41e44375043007f4fdad8c3dbd1149ce6364cb`. Integrated by local merge into `dev` at `19555ef974e2e32ec97955d107435056b7b0d4ac` (`integration_method: local-merge-no-push`). No fetch or push was performed. Ticket state is `built`, not `done`; review/acceptance remains available before a final accepted status.
+
+## Code Review
+
+### 2026-10-02
+
+**Code review complete.** 0 `decision-needed`, 7 `patch`, 1 `defer`, 6 rejected.
+
+- [x] [Review][Patch] Reject connection-string query overrides before opening the RLS test pool [apps/api/test/tenant-context.test.ts:22]
+  Evidence: `pg-connection-string` accepts `?host=203.0.113.99` over the loopback hostname checked by `new URL()`, so the test can connect to a non-loopback server. Sources: `edge-case-hunter`.
+- [x] [Review][Patch] Document the PostgreSQL CREATEROLE/superuser prerequisite for the RLS integration test [apps/api/README.md:27]
+  Evidence: the test creates and drops a cluster role, which requires elevated PostgreSQL privileges not stated in the setup instructions. Source: `blind-hunter`.
+- [x] [Review][Patch] Cover common secret and media field names in structured-log redaction [apps/api/src/health.ts:13]
+  Evidence: direct structured logs containing `headers.x-api-key`, `DATABASE_URL`, or `mediaContent` serialize those values because the redaction paths do not cover them. Sources: `blind-hunter+edge-case-hunter`.
+- [x] [Review][Patch] Make the PostgreSQL RLS integration gate explicit in routine verification [package.json:17]
+  Evidence: `api:check` can pass with `REUNITOOL_TEST_DATABASE_URL` unset, skipping the only integration assertion of transaction-local tenant binding and cross-tenant isolation. Source: `verification-gap`.
+- [x] [Review][Patch] Assert request duration sum/count output in the metrics test [apps/api/test/health.test.ts:108]
+  Evidence: the test checks totals and readiness but would still pass if both duration metrics disappeared. Source: `verification-gap`.
+- [ ] [Review][Patch] Add a repeatable local MinIO image/version/health smoke check [compose.yaml:33]
+  Evidence: the current image build, pinned executable version, and Compose health are recorded as a manual run; normal tests and `services:config` do not exercise them. Source: `verification-gap`.
+- [ ] [Review][Patch] Document maintenance review for the pinned Alpine base digest [docker/minio/Dockerfile:1]
+  Evidence: rebuilding keeps this digest fixed and will not pick up Alpine security updates; current documentation notes MinIO’s archived status but not base-image refresh review. Source: `blind-hunter`.
+- [x] [Review][Defer] Clarify fetch/rebase instructions for Carlos’s local-only path [_bmad-output/delivery-reunitool-mvp/DEVELOPMENT-WORKFLOW.md:56] — deferred: the correction edits the canonical development-workflow spec.
+  Evidence: the local mode says not to fetch unless asked, while later unqualified instructions still say to fetch/integrate `dev` and permit rebasing onto `origin/dev`. Sources: `blind-hunter`.
+
+### Rejected
+
+- `false` (`blind-hunter`) — “Tests before PR” is not a gap for Carlos’s local path: Story tests precede integration in the workflow, and local merges explicitly require CI/tests.
+- `false` (`blind-hunter`) — The workflow does specify migration/contract compatibility checks in its dependency protocol and migration/shared-contract section.
+- `false` (`blind-hunter`) — The RLS test creates a random schema and role and only inserts into that temporary schema; it does not drop or overwrite existing application data in a valuable `reunitool` database.
+- `false` (`blind-hunter`) — Unbounded method cardinality is not demonstrated: a raw `UNLISTED1` request receives HTTP 400 before it is recorded in metrics.
+- `false` (`edge-case-hunter`) — Same cardinality claim: an unsupported method returns 400 before Fastify’s response hook records it; this is separately retained from the blind-hunter verdict.
+- `false` (`intent-alignment`) — The production-enforcement reading is excluded by the Story’s explicit boundaries; this Story implements the specified reusable helper and test-only harness, not business handlers.
