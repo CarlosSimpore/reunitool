@@ -7,12 +7,22 @@
     "node": ">=24.11.0 <25"
   },
   "workspaces": [
-    "packages/contracts"
+    "packages/contracts",
+    "apps/api"
   ],
   "scripts": {
     "verify:workspace": "node scripts/verify-workspace.mjs",
     "check:env": "node scripts/check-env.mjs",
-    "test": "npm run build --workspace @reunitool/contracts && node --test"
+    "test": "npm run build --workspace @reunitool/contracts && npm run build --workspace @reunitool/api && node --test",
+    "api:check": "npm run build --workspace @reunitool/api && npm run test --workspace @reunitool/api",
+    "api:dev": "npm run dev --workspace @reunitool/api",
+    "worker:dev": "npm run worker:dev --workspace @reunitool/api",
+    "services:config": "docker compose config --quiet --no-interpolate",
+    "services:up": "docker compose up -d postgres redis minio",
+    "services:down": "docker compose down",
+    "db:migrate": "npm run migrate --workspace @reunitool/api",
+    "db:migrate:down": "npm run migrate:down --workspace @reunitool/api",
+    "db:migration:smoke": "npm run migration:smoke --workspace @reunitool/api"
   },
   "devDependencies": {
     "typescript": "5.9.2"

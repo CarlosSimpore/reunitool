@@ -36,3 +36,4 @@ _bmad/render/
 
 # JavaScript workspace installs
 node_modules/
+apps/api/dist/

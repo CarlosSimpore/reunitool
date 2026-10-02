@@ -50,7 +50,7 @@ for (const independentDartPin of DART_PIN_SOURCES) {
 }
 
 const surfaces = [
-  { name: 'API', owner: 'apps/api', exists: false, docs: 'README.md' },
+  { name: 'API', owner: 'apps/api', exists: true, docs: 'README.md' },
   { name: 'Web', owner: 'apps/web', exists: false, docs: 'README.md' },
   { name: 'Mobile', owner: 'apps/mobile', exists: true, docs: 'apps/mobile/README.md' },
 ];

@@ -1,0 +1,33 @@
+# API and worker bootstrap
+
+This package is a local engineering shell only. It exposes liveness/readiness probes and a separate worker process connected to the local persistence/broker providers; it has no business endpoints, tenant records, authentication, job handlers, or domain migrations. Do not deploy it as a production service.
+
+## Local start
+
+1. Copy the root `.env.example` to `.env` and supply local-only values. Keep `.env` untracked. Set `DATABASE_URL`, `REDIS_URL`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`. n8n values are optional.
+2. Ensure `DATABASE_URL` uses the same PostgreSQL user, password, database and host port configured for Compose. URL-encode reserved characters in URL credentials.
+3. Validate and start local providers:
+
+   ```sh
+   npm run services:config
+   npm run services:up
+   ```
+
+   Compose binds PostgreSQL, Redis and MinIO to loopback only and persists local data in named volumes. `npm run services:down` stops the containers but preserves those volumes. Do not expose this Compose stack on a network or reuse its credentials in production.
+
+4. In separate terminals run `npm run api:dev` and `npm run worker:dev`. Both bind to loopback by default.
+5. Check `http://127.0.0.1:4100/health/live`, `/health/ready`, and `http://127.0.0.1:4101/health/ready`. Readiness reports provider state labels only; it never returns connection strings or provider error messages.
+
+## Migrations
+
+`npm run db:migrate` applies registered additive Kysely migrations; `npm run db:migrate:down` reverses the latest registered migration. Production/domain migrations are intentionally absent from this bootstrap Story. The runner's migration ledger is Kysely-owned and no tenant/business table is created here. BullMQ job handling is also deferred: npm currently rejects the architecture's `bullmq@6.5.1` pin as unpublished, so this Story does not substitute another major version.
+
+`npm run db:migration:smoke` creates a uniquely named disposable schema, applies a temporary probe migration, verifies its row, rolls it back and drops the schema. It requires a reachable disposable PostgreSQL database configured by `DATABASE_URL`; never point it at production or valuable data.
+
+## Verification
+
+- `npm run api:check` builds the API and tests configuration validation and health behavior with provider fakes.
+- `npm run services:config` validates Compose syntax without resolving or printing local secret values.
+- `npm run db:migration:smoke` rehearses migration up/down against disposable local data.
+
+Failures identify configuration keys or a generic provider failure only. Investigate provider details locally without copying secrets into logs, issues, or commits.

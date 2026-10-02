@@ -10,6 +10,9 @@ export const REQUIRED_ENV_KEYS = Object.freeze([
   'S3_BUCKET',
   'S3_ACCESS_KEY_ID',
   'S3_SECRET_ACCESS_KEY',
+  'POSTGRES_USER',
+  'POSTGRES_PASSWORD',
+  'POSTGRES_DB',
 ]);
 export const OPTIONAL_ENV_KEYS = Object.freeze(['N8N_WEBHOOK_URL', 'N8N_WEBHOOK_SECRET']);
 

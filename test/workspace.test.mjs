@@ -48,7 +48,7 @@ test('all three surfaces are discoverable without claiming future apps run', asy
   assert.match(readme, /apps\/api\//u);
   assert.match(readme, /apps\/web\//u);
   assert.match(readme, /apps\/mobile\//u);
-  assert.match(readme, /aucune commande de démarrage disponible/u);
+  assert.match(readme, /apps\/web\/.*aucune commande de démarrage disponible/u);
 });
 
 test('environment diagnostics identify missing keys without exposing values', async () => {
@@ -80,7 +80,7 @@ test('sample inventory validates syntax, duplicates, empty values, and optional-
 
   const sentinel = 'never-echo-this-example-value';
   const invalid = validateEnvExample(`${requiredOnly}\nDATABASE_URL=duplicate\ninvalid line ${sentinel}\nS3_BUCKET=${sentinel}\n`);
-  assert.deepEqual(invalid.malformedLines, [8]);
+  assert.deepEqual(invalid.malformedLines, [requiredOnly.split('\n').length + 2]);
   assert.deepEqual(invalid.duplicateKeys, ['DATABASE_URL', 'S3_BUCKET']);
   assert.deepEqual(invalid.nonEmptyKeys, ['DATABASE_URL', 'S3_BUCKET']);
   const diagnostics = formatSampleEnvironmentError(invalid).join('\n');

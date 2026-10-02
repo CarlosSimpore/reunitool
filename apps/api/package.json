@@ -1,0 +1,31 @@
+{
+  "name": "@reunitool/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.11.0 <25"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "node --env-file-if-exists=../../.env --import tsx src/api.ts",
+    "worker:dev": "node --env-file-if-exists=../../.env --import tsx src/worker.ts",
+    "start": "node --env-file-if-exists=../../.env dist/api.js",
+    "worker": "node --env-file-if-exists=../../.env dist/worker.js",
+    "migrate": "node --env-file-if-exists=../../.env --import tsx src/db/cli.ts up",
+    "migrate:down": "node --env-file-if-exists=../../.env --import tsx src/db/cli.ts down",
+    "migration:smoke": "node --env-file-if-exists=../../.env --import tsx src/db/migration-smoke.ts",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "fastify": "5.12.1",
+    "ioredis": "5.10.1",
+    "kysely": "0.29.3",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.12.3",
+    "@types/pg": "8.20.0",
+    "tsx": "4.23.13"
+  }
+}
