@@ -13,11 +13,14 @@ const CORRELATION_ID_PATTERN = /^[a-zA-Z0-9._:-]{1,128}$/u;
 const LOG_REDACTIONS = [
   'req.headers.authorization',
   'req.headers.cookie',
+  'req.headers.x-api-key',
   'req.url',
   'headers.authorization',
   'headers.cookie',
+  'headers.x-api-key',
   'authorization',
   'cookie',
+  'x-api-key',
   'password',
   'token',
   'apiKey',
@@ -25,11 +28,16 @@ const LOG_REDACTIONS = [
   'secretAccessKey',
   'S3_ACCESS_KEY_ID',
   'databaseUrl',
+  'DATABASE_URL',
+  'database_url',
   'connectionString',
   'S3_SECRET_ACCESS_KEY',
   's3SecretAccessKey',
   'signedUrl',
   'mediaUrl',
+  'mediaContent',
+  'media_content',
+  'req.body',
 ];
 
 export interface HealthAppOptions {

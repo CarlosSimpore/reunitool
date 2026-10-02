@@ -7,6 +7,13 @@ import { parseTenantId, TenantContextError, withTenantTransaction } from '../dis
 
 const databaseUrl = process.env.REUNITOOL_TEST_DATABASE_URL;
 
+function assertSafeTenantTestDatabaseUrl(connectionString: string): void {
+  const url = new URL(connectionString);
+  assert.ok(['127.0.0.1', 'localhost', '::1'].includes(url.hostname), 'tenant RLS test is restricted to loopback databases');
+  assert.equal(url.searchParams.size, 0, 'tenant RLS test database URL must not contain connection overrides');
+  assert.equal(url.pathname.replace(/^\//u, ''), 'reunitool', 'tenant RLS test only runs against the local reunitool database');
+}
+
 test('tenant IDs must be UUIDs before any transaction starts', async () => {
   assert.equal(parseTenantId('4cb1b98d-5220-4f3e-aafd-25c6b1e0c22e'), '4cb1b98d-5220-4f3e-aafd-25c6b1e0c22e');
   assert.throws(() => parseTenantId(''), TenantContextError);
@@ -14,14 +21,19 @@ test('tenant IDs must be UUIDs before any transaction starts', async () => {
   assert.throws(() => parseTenantId(null), TenantContextError);
 });
 
+test('tenant RLS test refuses connection-string overrides', () => {
+  assert.throws(
+    () => assertSafeTenantTestDatabaseUrl('postgres://test:test@127.0.0.1:5432/reunitool?host=203.0.113.99'),
+    /connection overrides/u,
+  );
+});
+
 test('transaction-local tenant context enforces RLS and does not leak through the pool', {
   skip: !databaseUrl && 'Set REUNITOOL_TEST_DATABASE_URL to a disposable local Reunitool database.',
   timeout: 20_000,
 }, async () => {
   assert.ok(databaseUrl);
-  const url = new URL(databaseUrl);
-  assert.ok(['127.0.0.1', 'localhost', '::1'].includes(url.hostname), 'tenant RLS test is restricted to loopback databases');
-  assert.equal(url.pathname.replace(/^\//u, ''), 'reunitool', 'tenant RLS test only runs against the local reunitool database');
+  assertSafeTenantTestDatabaseUrl(databaseUrl);
 
   const pool = new Pool({ connectionString: databaseUrl, max: 1 });
   const db = new Kysely<Record<string, never>>({ dialect: new PostgresDialect({ pool }) });

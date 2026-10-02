@@ -24,7 +24,7 @@ Compose builds `reunitool/minio:RELEASE.2025-04-22T22-12-26Z` locally from the e
 
 Business queries must use `withTenantTransaction(db, authenticatedTenantId, callback)` from `src/tenancy/tenant-context.ts`. The helper accepts only UUIDs and sets `app.current_tenant_id` with transaction-local scope; callers must derive the tenant from authenticated server context, never directly from a request body. RLS policies must fail closed when the setting is absent.
 
-The test-only RLS integration creates a random schema and non-privileged role, proves tenant isolation and missing-context behavior, then drops both. Set `REUNITOOL_TEST_DATABASE_URL` in local `.env` only to a disposable loopback Reunitool database and run `npm run api:check`. The test refuses non-loopback hosts or any database name other than `reunitool`. Without this variable, pure unit/contract tests still run and the database integration test is skipped.
+The test-only RLS integration creates a random schema and non-privileged role, proves tenant isolation and missing-context behavior, then drops both. Set `REUNITOOL_TEST_DATABASE_URL` in local `.env` only to a disposable loopback Reunitool database and run `npm run api:check`. The test refuses non-loopback hosts, connection-string query overrides, or any database name other than `reunitool`. The configured database user must have `CREATEROLE` or `SUPERUSER` privilege for this integration test (the local Compose `POSTGRES_USER` has the required privilege). `api:check` fails closed if this test URL is missing; `npm test` remains the unit-test path and may skip PostgreSQL integration.
 
 Fastify accepts a safe `x-correlation-id` or generates one, returns it in the response header and uses it as the structured request ID. `/metrics` exposes in-memory request totals/durations grouped only by method/status and the last readiness result for fixed dependencies; it deliberately does not label by tenant, URL, user or meeting. The fake queue lives under `test-support/` and is test-only; it does not stand in for BullMQ or prove worker-provider readiness. Logs redact request URLs, credentials, authorization/cookie values and signed/media URLs.
 
@@ -36,7 +36,7 @@ Fastify accepts a safe `x-correlation-id` or generates one, returns it in the re
 
 ## Verification
 
-- `npm run api:check` builds the API and tests configuration, health, correlation propagation, redaction, metrics and tenant context. With `REUNITOOL_TEST_DATABASE_URL` set to the safe local test target, it also runs actual PostgreSQL RLS isolation tests.
+- `npm run api:check` requires `REUNITOOL_TEST_DATABASE_URL`, builds the API and runs configuration, health, correlation, redaction, metrics, and actual PostgreSQL RLS isolation tests. Start local providers first and use only the disposable loopback target described above.
 - `npm run services:config` validates Compose syntax without resolving or printing local secret values.
 - `npm run db:migration:smoke` rehearses migration up/down against disposable local data.
 

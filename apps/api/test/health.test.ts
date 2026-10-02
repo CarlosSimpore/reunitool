@@ -114,6 +114,11 @@ test('metrics are low-cardinality and expose method/status only', async () => {
     assert.equal(response.statusCode, 200);
     assert.match(response.headers['content-type'] ?? '', /text\/plain/u);
     assert.match(response.body, /http_server_requests_total\{method="GET",status_code="200"\} 2/u);
+    const durationSum = response.body.match(/http_server_request_duration_ms_sum\{method="GET",status_code="200"\} ([0-9.]+)/u);
+    const durationCount = response.body.match(/http_server_request_duration_ms_count\{method="GET",status_code="200"\} ([0-9]+)/u);
+    assert.ok(durationSum, 'request duration sum is exposed');
+    assert.ok(Number(durationSum[1]) >= 0, 'request duration sum is a non-negative number');
+    assert.equal(durationCount?.[1], '2', 'one duration is recorded per completed request');
     assert.match(response.body, /reunitool_dependency_ready\{dependency="postgres"\} 1/u);
     assert.equal(response.body.includes('private-tenant'), false);
     assert.equal(response.body.includes('/health/live'), false);
@@ -140,9 +145,13 @@ test('application logs redact credentials, signed URLs, and media URLs', async (
     databaseUrl: 'postgres://db-sentinel',
     mediaUrl: 'https://media.invalid/audio?sig=media-sentinel',
     s3SecretAccessKey: 's3-sentinel',
+    headers: { 'x-api-key': 'api-header-sentinel' },
+    DATABASE_URL: 'postgres://uppercase-db-sentinel',
+    mediaContent: 'recording-content-sentinel',
     req: {
       url: '/audio?X-Amz-Signature=signed-sentinel',
-      headers: { authorization: 'auth-sentinel', cookie: 'cookie-sentinel' },
+      headers: { authorization: 'auth-sentinel', cookie: 'cookie-sentinel', 'x-api-key': 'request-api-sentinel' },
+      body: { mediaContent: 'request-recording-sentinel' },
     },
   }, 'redaction-check');
 
@@ -153,6 +162,8 @@ test('application logs redact credentials, signed URLs, and media URLs', async (
       'password-sentinel', 'token-sentinel', 'api-key-sentinel', 'access-key-id-sentinel',
       'secret-access-key-sentinel', 'db-sentinel', 'media-sentinel',
       's3-sentinel', 'signed-sentinel', 'auth-sentinel', 'cookie-sentinel',
+      'api-header-sentinel', 'uppercase-db-sentinel', 'recording-content-sentinel',
+      'request-api-sentinel', 'request-recording-sentinel',
     ]) assert.equal(output.includes(sentinel), false, `${sentinel} leaked to logs`);
     assert.match(output, /\[REDACTED\]/u);
   } finally {
