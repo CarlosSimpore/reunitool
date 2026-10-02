@@ -3,7 +3,6 @@
   "$id": "https://schemas.reunitool.local/organization/v1",
   "title": "Organization",
   "type": "object",
-  "additionalProperties": false,
   "required": ["id", "name", "code", "version"],
   "properties": {
     "id": { "type": "string", "minLength": 1 },

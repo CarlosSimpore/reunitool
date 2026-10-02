@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["title", "scheduledAt"],
   "properties": {
-    "title": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 1, "pattern": "\\S" },
     "scheduledAt": { "type": "string", "format": "date-time" },
     "location": { "type": "string" }
   }

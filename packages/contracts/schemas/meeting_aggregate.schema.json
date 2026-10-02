@@ -3,15 +3,14 @@
   "$id": "https://schemas.reunitool.local/meeting-aggregate/v1",
   "title": "MeetingAggregate",
   "type": "object",
-  "additionalProperties": false,
   "required": ["contractVersion", "organization", "meeting", "sessions"],
   "properties": {
     "contractVersion": { "const": 1 },
-    "organization": { "$ref": "organization.schema.json" },
-    "meeting": { "$ref": "meeting.schema.json" },
+    "organization": { "$ref": "https://schemas.reunitool.local/organization/v1" },
+    "meeting": { "$ref": "https://schemas.reunitool.local/meeting/v1" },
     "sessions": {
       "type": "array",
-      "items": { "$ref": "meeting_session.schema.json" }
+      "items": { "$ref": "https://schemas.reunitool.local/meeting-session/v1" }
     }
   }
 }

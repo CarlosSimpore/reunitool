@@ -189,7 +189,10 @@ class MeetingSession {
           .toList(),
       idempotencyKey: json['idempotencyKey'] as String,
       createdAt: DateTime.parse(json['createdAt'] as String),
-      updatedAt: DateTime.parse(json['updatedAt'] as String),
+      updatedAt: DateTime.parse(
+        (json.containsKey('updatedAt') ? json['updatedAt'] : json['createdAt'])
+            as String,
+      ),
     );
   }
 
