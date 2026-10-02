@@ -124,3 +124,20 @@ The canonical request DTOs intentionally omit `tenantId`, `organizationId`, and 
 - TypeScript MeetingAggregate parsing now constructs the declared v1 projection and drops additive unknown fields at aggregate, organization, meeting, session and capture-source levels, matching Flutter behavior.
 - TypeScript and Flutter contract tests now reject impossible calendar dates, out-of-range hours, and out-of-range UTC offsets; request tests pin null rejection for each optional session-start field.
 - `npm test` — PASS (5 suites); `flutter test --no-pub test/contracts/core_domain_contracts_test.dart` — PASS (8 tests); targeted `flutter analyze --no-pub ...` — PASS; `git diff --check` — PASS.
+
+### 2026-10-02 — Review rerun of `c3d66b4`
+
+**Code review complete.** 0 `decision-needed`, 1 `patch`, 2 `defer`, 0 rejected. All four review lenses reported; the intent auditor found the cross-language contract changes aligned with this Story's scope, and the verification-gap lens found no additional test gaps.
+
+- [x] [Review][Patch] Consolidate duplicate Story 1.2 review headings in the deferred-work register [_bmad-output/implementation-artifacts/deferred-work.md:5]
+- [x] [Review][Defer] Validate optional CaptureSource metadata as an object in both contract decoders [packages/contracts/src/meeting.ts:313] — deferred: this parser gap predates the reviewed commit and is already tracked; the rerun additionally confirms Flutter maps explicit null to an empty object.
+- [x] [Review][Defer] Tighten the standalone Flutter MeetingSession JSON decoder [apps/mobile/lib/core/models/contracts/meeting_session.dart:178] — deferred: this permissive direct decoder predates the reviewed commit and is already tracked; the aggregate contract path prevalidates its required fields.
+
+**Rejected**
+
+- None.
+
+**Review follow-up patch (2026-10-02)**
+
+- Consolidated the duplicate Story 1.2/date heading in `deferred-work.md`; all recorded deferred entries remain under one heading.
+- `git diff --check` — PASS.
