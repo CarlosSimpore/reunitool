@@ -1,4 +1,4 @@
-# Carlos BMAD Loop Scope (Local)
+# Carlos Local BMAD Dev Scope
 
 This is an execution view over the existing ticket backlog, not a new backlog
 and not a reassignment of the team. The canonical ticket identities,
@@ -7,26 +7,18 @@ acceptance criteria, ownership, dependencies and POC gates remain in
 
 ## Scope
 
-The local `bmad-loop run` queue is limited to Carlos's Core / Trust / Backend
-implementation. It excludes Steve's Flutter work, Jonas's React work, and
+This scope guide limits Carlos's local BMAD Dev implementation to Core / Trust
+/ Backend work. It excludes Steve's Flutter work, Jonas's React work, and
 shared stories whose acceptance requires real client shells, a three-surface
 integration, or real mobile handoff. Specifically it excludes 1.8, 1.9, 1.12,
 1.13, 1.14, 3.7, 8.2, 12.3, 12.4 and 14.2. POC-1 and POC-2 remain owned by
 their leads; Carlos's review/support role does not put their implementation in
 his queue.
 
-The projection is generated into `../implementation-artifacts/sprint-status.yaml`
-with:
-
-```bash
-python3 _bmad/custom/reunitool_sprint_bridge.py --write --scope carlos
-python3 _bmad/custom/reunitool_sprint_bridge.py --check --scope carlos
-bmad-loop run --project . --dry-run
-```
-
-The default `--scope all` projection still mirrors canonical readiness from
-`tickets.py next`. Do not use it for Carlos's local run: it is intentionally
-not an assignment filter.
+The former sprint projection and loop commands are historical execution
+artifacts only. Do not run them for this project. `tickets.toml`, parent Epics,
+Story plans and dependency evidence are canonical; a projection is never an
+execution queue or acceptance record.
 
 ## Meaning of queue status and dependencies
 
@@ -40,11 +32,11 @@ explicit `mock` field permits only the bounded contract-first work described
 by that field. A real implementation or authoritative state remains blocked
 until that predecessor is accepted and present on the applicable `dev`.
 
-Every agent still performs the full pre-flight in
-`DEVELOPMENT-WORKFLOW.md`. This queue does not waive repository sync,
-dependency verification, migration/contract checks, DoR, tests, or local
-merge validation. If the repository or branch cannot be fetched/synchronized,
-the agent stops; it must not treat stale local state as current.
+Every agent performs the applicable pre-flight in `DEVELOPMENT-WORKFLOW.md`.
+Carlos's explicitly local workflow does not fetch or push; it inspects local
+`dev`, accepted predecessor plans and local merge commits. This scope does not
+waive dependency verification, migration/contract checks, DoR, tests or local
+merge validation. Do not claim remote state from local evidence.
 
 ## POC-3 boundary
 
@@ -74,6 +66,6 @@ ready. Team integration and release gates remain collective.
   applicable `dev`; use only an explicitly approved bounded mock or stop.
 - Do not cross an unresolved POC, security, data-governance, migration, or
   shared-contract gate.
-- Do not implement Flutter or React Stories from Carlos's loop.
+- Do not implement Flutter or React Stories under Carlos's local scope.
 - Do not change the canonical backlog merely to make the queue look green.
-- Do not publish local loop merges to `origin` as part of this local setup.
+- Do not publish local merges to `origin` unless Carlos explicitly asks.

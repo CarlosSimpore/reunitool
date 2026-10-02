@@ -50,7 +50,7 @@ Includes AuditEntry append-only enforcement, critical mutation instrumentation c
 
 This Epic and all its Stories inherit the repository-wide [Multi-Agent Development Workflow](../DEVELOPMENT-WORKFLOW.md) and `AGENTS.md`; these are the canonical pre-flight, dependency, test, integration and handoff rules. Do not duplicate or override them here.
 
-For Carlos local BMAD Loop, use the bounded Core/Trust/Backend scope in [CARLOS-LOOP-SCOPE.md](../CARLOS-LOOP-SCOPE.md). It permits isolated Story worktrees to merge into Carlos local `dev` only; it does not waive DoR, dependency or POC gates, authorize Flutter/React work, or publish to `origin`. Team PR-based delivery remains governed by the canonical workflow.
+For Carlos's local BMAD Dev work, use [CARLOS-LOOP-SCOPE.md](../CARLOS-LOOP-SCOPE.md) only as the Core/Trust/Backend scope guide. Use one normal Story branch per ticket and merge validated work into local `dev` without fetch, push or PR unless Carlos asks. This does not waive DoR, dependency or POC gates, authorize Flutter/React work, or publish to `origin`. Do not run `bmad-loop`; other team delivery remains governed by the canonical PR workflow.
 
 ## Notes
 
