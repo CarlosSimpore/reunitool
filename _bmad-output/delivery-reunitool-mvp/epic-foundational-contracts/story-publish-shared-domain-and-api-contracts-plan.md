@@ -75,3 +75,31 @@ The canonical request DTOs intentionally omit `tenantId`, `organizationId`, and 
 - No HTTP route, auth middleware, idempotency store, database migration, or replay implementation is included.
 - The v1 contract sets no idempotency retention duration; that is server configuration and must be decided before persistence behavior ships.
 - The Story is merged into local `dev` as `61a7cef`; no remote fetch or push was performed. Human cross-stream contract review and user-managed publication remain outstanding.
+
+## Code Review
+
+### 2026-10-02
+
+**Code review complete.** 0 `decision-needed`, 8 `patch`, 1 `defer`, 2 rejected.
+
+- [x] [Review][Patch] Make the path Meeting ID authoritative — remove `meetingId` from the request body; carry the path ID into the server command and include it in the idempotency scope/fingerprint so a key cannot replay against a different meeting [packages/contracts/src/meeting.ts:66]
+- [x] [Review][Patch] Align v1 unknown-field policy — tolerate and ignore additive unknown fields on response/read objects (aggregate, organization, meeting, session, capture source) while keeping client request bodies strict and rejecting authority fields; align schemas, TypeScript/Dart decoders, README and tests [packages/contracts/README.md:27]
+- [x] [Review][Patch] Preserve MeetingSession v1 compatibility — keep `updatedAt` optional in v1 and require it only in a new contract version, preserving the prior schema's immutable meaning [packages/contracts/schemas/meeting_session.schema.json:15]
+- [x] [Review][Patch] Aggregate schema references do not resolve against their declared `$id`; the test checks filesystem filenames rather than validating the references [packages/contracts/schemas/meeting_aggregate.schema.json:3]
+- [x] [Review][Patch] TypeScript and Dart date-time parsers accept date-only values despite the `date-time` schema format [packages/contracts/src/meeting.ts:132]
+- [x] [Review][Patch] CreateMeetingRequest schema accepts whitespace-only titles that the TypeScript parser rejects [packages/contracts/schemas/create_meeting_request.schema.json:10]
+- [x] [Review][Patch] Dart aggregate decoding substitutes defaults when required session/source values are present as null [apps/mobile/lib/core/models/contracts/meeting_contract.dart:219]
+- [x] [Review][Patch] UUIDv7 tests do not reject a syntactically valid UUIDv4 regression in either language [packages/contracts/test/meeting_contracts.test.mjs:52]
+- [x] [Review][Defer] Aggregate JSON Schema does not enforce tenant and ownership equality [packages/contracts/schemas/meeting_aggregate.schema.json:8] — deferred: determine whether any consumer validates aggregates using only JSON Schema and bypasses the TypeScript/Dart semantic parsers, which currently enforce the relationships.
+
+**Patch execution (2026-10-02)**
+
+- Path-only meeting identity; idempotency scope now explicitly includes tenant, actor, operation and path meeting ID.
+- Read/response contracts tolerate additive fields while request schemas remain strict; v1 `updatedAt` remains optional and decoders map absence to `createdAt` without mutating the input payload.
+- JSON Schema refs now match registered `$id` values; request title and date-time validation are aligned across schemas and parsers; required null values fail closed; UUIDv4 regression tests added.
+- `npm test` — PASS (5 tests); `flutter test --no-pub test/contracts/core_domain_contracts_test.dart` — PASS (9 tests); targeted `flutter analyze --no-pub ...` — PASS; `git diff --check` — PASS.
+
+**Rejected**
+
+- Mixed JSON Schema dialect declarations — each schema declares its own `$schema`; mixed draft declarations alone do not demonstrate a validator failure.
+- Missing API/Web runtime and authentication tests — this contract Story explicitly excludes API routes/auth middleware and tests contract adapters; the plan records those as known limitations, not as implemented runtime enforcement.

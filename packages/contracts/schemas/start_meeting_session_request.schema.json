@@ -2,12 +2,10 @@
   "$schema": "https://json-schema.org/draft-07/schema#",
   "$id": "https://schemas.reunitool.local/start-meeting-session-request/v1",
   "title": "StartMeetingSessionRequest",
-  "description": "Client body; tenant scope is authenticated and Idempotency-Key is a required HTTP header.",
+  "description": "Client body for POST /meetings/{meetingId}/sessions; meetingId is path-only, tenant scope is authenticated, and Idempotency-Key is a required HTTP header.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["meetingId"],
   "properties": {
-    "meetingId": { "type": "string", "minLength": 1 },
     "sourceType": { "enum": ["MOBILE_MIC", "ROOM_MIC", "IMPORTED_AUDIO", "IMPORTED_TRANSCRIPT"] },
     "clientSessionId": { "type": "string", "minLength": 1 },
     "startedAt": { "type": "string", "format": "date-time" }

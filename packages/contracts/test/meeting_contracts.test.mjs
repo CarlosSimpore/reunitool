@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
@@ -34,6 +33,14 @@ test("client meeting requests cannot supply tenant authority", () => {
     () => contracts.parseCreateMeetingRequest({ title: "Board", scheduledAt: "2026-09-28T09:00:00.000Z", rogue: true }),
     /unsupported field/,
   );
+  assert.throws(
+    () => contracts.parseCreateMeetingRequest({ title: "   ", scheduledAt: "2026-09-28T09:00:00.000Z" }),
+    /non-empty string/,
+  );
+  assert.throws(
+    () => contracts.parseCreateMeetingRequest({ title: "Board", scheduledAt: "2026-09-28" }),
+    /ISO-8601 date-time/,
+  );
 });
 
 test("session start request derives tenant from auth and receives idempotency via header", () => {
@@ -47,6 +54,10 @@ test("session start request derives tenant from auth and receives idempotency vi
     () => contracts.parseStartMeetingSessionRequest({ ...request, idempotencyKey: "client-body" }),
     /idempotency belongs in the request header/,
   );
+  assert.throws(
+    () => contracts.parseStartMeetingSessionRequest({ ...request, meetingId: "must-be-in-path" }),
+    /unsupported field/,
+  );
 });
 
 test("capabilities and idempotency keys follow the shared vocabulary", () => {
@@ -54,8 +65,10 @@ test("capabilities and idempotency keys follow the shared vocabulary", () => {
   assert.ok(contracts.MEETING_CAPABILITIES.includes("document.approve"));
   assert.equal(contracts.isUuidV7("01937e5a-8a5e-7a11-8f4a-45d97a8d0001"), true);
   assert.equal(contracts.isUuidV7("idem-not-a-uuid"), false);
+  assert.equal(contracts.isUuidV7("550e8400-e29b-41d4-a716-446655440000"), false);
   assert.equal(contracts.parseIdempotencyKey("01937e5a-8a5e-7a11-8f4a-45d97a8d0001"), "01937e5a-8a5e-7a11-8f4a-45d97a8d0001");
   assert.throws(() => contracts.parseIdempotencyKey("idem-not-a-uuid"), /must be a UUIDv7/);
+  assert.throws(() => contracts.parseIdempotencyKey("550e8400-e29b-41d4-a716-446655440000"), /must be a UUIDv7/);
 });
 
 test("a session or source cannot cross the enclosing meeting boundary", () => {
@@ -66,6 +79,21 @@ test("a session or source cannot cross the enclosing meeting boundary", () => {
   const wrongSession = structuredClone(fixture);
   wrongSession.sessions[0].captureSources[0].sessionId = "another-session";
   assert.throws(() => contracts.parseMeetingAggregate(wrongSession), /must belong to its session/);
+});
+
+test("v1 response parsers tolerate additive fields and missing optional session updatedAt", () => {
+  const aggregate = structuredClone(fixture);
+  aggregate.newAggregateField = "future";
+  aggregate.organization.newOrganizationField = "future";
+  aggregate.meeting.newMeetingField = "future";
+  aggregate.sessions[0].newSessionField = "future";
+  aggregate.sessions[0].captureSources[0].newSourceField = "future";
+  delete aggregate.sessions[0].updatedAt;
+
+  const parsed = contracts.parseMeetingAggregate(aggregate);
+  assert.equal(parsed.sessions[0].updatedAt, parsed.sessions[0].createdAt);
+  assert.equal(parsed.meeting.newMeetingField, "future");
+  assert.equal(Object.hasOwn(aggregate.sessions[0], "updatedAt"), false);
 });
 
 test("problem details retain RFC 7807 fields and safe correlation metadata", () => {
@@ -96,18 +124,24 @@ test("contract schemas are valid JSON, references resolve, and client request ex
   }
 
   const aggregate = schemas.get("meeting_aggregate.schema.json");
-  for (const reference of [aggregate.properties.organization.$ref, aggregate.properties.meeting.$ref, aggregate.properties.sessions.items.$ref]) {
-    assert.ok(existsSync(resolve(packageRoot, "schemas", reference)));
-  }
+  assert.equal(aggregate.properties.organization.$ref, schemas.get("organization.schema.json").$id);
+  assert.equal(aggregate.properties.meeting.$ref, schemas.get("meeting.schema.json").$id);
+  assert.equal(aggregate.properties.sessions.items.$ref, schemas.get("meeting_session.schema.json").$id);
+  assert.notEqual(aggregate.additionalProperties, false);
+  assert.notEqual(schemas.get("organization.schema.json").additionalProperties, false);
+  assert.notEqual(schemas.get("meeting.schema.json").additionalProperties, false);
 
   const request = schemas.get("create_meeting_request.schema.json");
   assert.equal(request.additionalProperties, false);
   assert.equal(Object.hasOwn(request.properties, "tenantId"), false);
+  assert.equal(new RegExp(request.properties.title.pattern).test("   "), false);
+  assert.equal(new RegExp(request.properties.title.pattern).test("Board"), true);
   assert.deepEqual(
     schemas.get("authenticated_tenant_context.schema.json").properties.capabilities.items.enum,
     contracts.MEETING_CAPABILITIES,
   );
   assert.match(schemas.get("idempotency_key.schema.json").pattern, /7\[0-9a-fA-F\]/);
   assert.equal(Object.hasOwn(schemas.get("start_meeting_session_request.schema.json").properties, "tenantId"), false);
-  assert.ok(schemas.get("meeting_session.schema.json").required.includes("updatedAt"));
+  assert.equal(Object.hasOwn(schemas.get("start_meeting_session_request.schema.json").properties, "meetingId"), false);
+  assert.equal(schemas.get("meeting_session.schema.json").required.includes("updatedAt"), false);
 });

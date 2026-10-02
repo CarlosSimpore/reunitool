@@ -3,7 +3,6 @@
   "$id": "https://schemas.reunitool.local/meeting/v1",
   "title": "Meeting",
   "type": "object",
-  "additionalProperties": false,
   "required": ["id", "tenantId", "title", "scheduledAt", "status", "version", "createdAt", "updatedAt"],
   "properties": {
     "id": { "type": "string", "minLength": 1 },

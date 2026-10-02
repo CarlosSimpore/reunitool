@@ -1,5 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://schemas.reunitool.local/meeting-session/v1",
   "title": "MeetingSession",
   "type": "object",
   "required": [
@@ -11,8 +12,7 @@
     "startedAt",
     "captureSources",
     "idempotencyKey",
-    "createdAt",
-    "updatedAt"
+    "createdAt"
   ],
   "properties": {
     "id": { "type": "string" },

@@ -44,6 +44,69 @@ void main() {
       );
     });
 
+    test(
+      'Meeting aggregate rejects null required fields instead of defaulting',
+      () {
+        final nullSessionNumber = loadFixture('meeting_aggregate_v1.json');
+        final session =
+            (nullSessionNumber['sessions'] as List<dynamic>).single
+                as Map<String, dynamic>;
+        session['sessionNumber'] = null;
+        expect(
+          () => MeetingAggregateContract.fromJson(nullSessionNumber),
+          throwsFormatException,
+        );
+
+        final nullSources = loadFixture('meeting_aggregate_v1.json');
+        final sessionWithNullSources =
+            (nullSources['sessions'] as List<dynamic>).single
+                as Map<String, dynamic>;
+        sessionWithNullSources['captureSources'] = null;
+        expect(
+          () => MeetingAggregateContract.fromJson(nullSources),
+          throwsFormatException,
+        );
+
+        final nullSourceFlag = loadFixture('meeting_aggregate_v1.json');
+        final sourceSession =
+            (nullSourceFlag['sessions'] as List<dynamic>).single
+                as Map<String, dynamic>;
+        ((sourceSession['captureSources'] as List<dynamic>).first
+                as Map<String, dynamic>)['isPrimary'] =
+            null;
+        expect(
+          () => MeetingAggregateContract.fromJson(nullSourceFlag),
+          throwsFormatException,
+        );
+      },
+    );
+
+    test(
+      'v1 response decoders tolerate additive fields and optional updatedAt',
+      () {
+        final fixture = loadFixture('meeting_aggregate_v1.json');
+        fixture['futureAggregateField'] = 'future';
+        (fixture['organization'] as Map<String, dynamic>)['futureField'] =
+            'future';
+        (fixture['meeting'] as Map<String, dynamic>)['futureField'] = 'future';
+        final session =
+            (fixture['sessions'] as List<dynamic>).single
+                as Map<String, dynamic>;
+        session['futureField'] = 'future';
+        session.remove('updatedAt');
+        ((session['captureSources'] as List<dynamic>).first
+                as Map<String, dynamic>)['futureField'] =
+            'future';
+
+        final aggregate = MeetingAggregateContract.fromJson(fixture);
+        expect(
+          aggregate.sessions.single.updatedAt,
+          aggregate.sessions.single.createdAt,
+        );
+        expect(aggregate.toJson().containsKey('futureAggregateField'), isFalse);
+      },
+    );
+
     test('Create Meeting body does not carry tenant authority', () {
       final fixture = loadFixture('create_meeting_request_v1.json');
       final request = CreateMeetingRequestContract.fromJson(fixture);
@@ -56,6 +119,20 @@ void main() {
           'tenantId': 'attacker',
         }),
         throwsArgumentError,
+      );
+      expect(
+        () => CreateMeetingRequestContract.fromJson({
+          'title': '   ',
+          'scheduledAt': '2026-09-28T09:00:00.000Z',
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => CreateMeetingRequestContract.fromJson({
+          'title': 'Board',
+          'scheduledAt': '2026-09-28',
+        }),
+        throwsFormatException,
       );
     });
 
@@ -74,6 +151,13 @@ void main() {
             'tenantId': 'attacker',
           }),
           throwsArgumentError,
+        );
+        expect(request.toJson().containsKey('meetingId'), isFalse);
+        expect(
+          () => StartMeetingSessionRequestContract.fromJson({
+            'startedAt': '2026-09-28',
+          }),
+          throwsFormatException,
         );
         expect(
           () => StartMeetingSessionRequestContract.fromJson({
@@ -112,6 +196,12 @@ void main() {
       );
       expect(
         () => IdempotencyKeyContract.parse('idem-not-a-uuid'),
+        throwsFormatException,
+      );
+      expect(
+        () => IdempotencyKeyContract.parse(
+          '550e8400-e29b-41d4-a716-446655440000',
+        ),
         throwsFormatException,
       );
     });

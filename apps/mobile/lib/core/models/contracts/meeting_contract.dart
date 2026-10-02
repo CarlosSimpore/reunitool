@@ -7,11 +7,41 @@ void _requireContractFields(
   Set<String> fields,
   String contractName,
 ) {
-  final missing = fields.where((field) => !json.containsKey(field));
+  final missing = fields.where(
+    (field) => !json.containsKey(field) || json[field] == null,
+  );
   if (missing.isNotEmpty) {
     throw FormatException(
       '$contractName is missing required fields: ${missing.join(', ')}',
     );
+  }
+}
+
+final _contractDateTimePattern = RegExp(
+  r'^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$',
+);
+
+DateTime _parseContractDateTime(Object? value, String fieldName) {
+  if (value is! String) {
+    throw FormatException('$fieldName must be an ISO-8601 date-time');
+  }
+  final match = _contractDateTimePattern.firstMatch(value);
+  if (match == null) {
+    throw FormatException('$fieldName must be an ISO-8601 date-time');
+  }
+  final year = int.parse(match.group(1)!);
+  final month = int.parse(match.group(2)!);
+  final day = int.parse(match.group(3)!);
+  final calendarDate = DateTime.utc(year, month, day);
+  if (calendarDate.year != year ||
+      calendarDate.month != month ||
+      calendarDate.day != day) {
+    throw FormatException('$fieldName contains an invalid calendar date');
+  }
+  try {
+    return DateTime.parse(value);
+  } on FormatException {
+    throw FormatException('$fieldName must be an ISO-8601 date-time');
   }
 }
 
@@ -70,11 +100,6 @@ class OrganizationContract {
   });
 
   factory OrganizationContract.fromJson(Map<String, dynamic> json) {
-    if (json.keys.any(
-      (key) => !{'id', 'name', 'code', 'version'}.contains(key),
-    )) {
-      throw const FormatException('Organization contains an unsupported field');
-    }
     final organization = OrganizationContract(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -123,31 +148,16 @@ class MeetingContract {
   });
 
   factory MeetingContract.fromJson(Map<String, dynamic> json) {
-    if (json.keys.any(
-      (key) => !{
-        'id',
-        'tenantId',
-        'title',
-        'scheduledAt',
-        'location',
-        'status',
-        'version',
-        'createdAt',
-        'updatedAt',
-      }.contains(key),
-    )) {
-      throw const FormatException('Meeting contains an unsupported field');
-    }
     final meeting = MeetingContract(
       id: json['id'] as String,
       tenantId: json['tenantId'] as String,
       title: json['title'] as String,
-      scheduledAt: DateTime.parse(json['scheduledAt'] as String),
+      scheduledAt: _parseContractDateTime(json['scheduledAt'], 'scheduledAt'),
       location: json['location'] as String?,
       status: MeetingContractStatus.fromString(json['status'] as String),
       version: json['version'] as int,
-      createdAt: DateTime.parse(json['createdAt'] as String),
-      updatedAt: DateTime.parse(json['updatedAt'] as String),
+      createdAt: _parseContractDateTime(json['createdAt'], 'createdAt'),
+      updatedAt: _parseContractDateTime(json['updatedAt'], 'updatedAt'),
     );
     if (meeting.id.trim().isEmpty ||
         meeting.tenantId.trim().isEmpty ||
@@ -188,18 +198,6 @@ class MeetingAggregateContract {
   });
 
   factory MeetingAggregateContract.fromJson(Map<String, dynamic> json) {
-    if (json.keys.any(
-      (key) => !{
-        'contractVersion',
-        'organization',
-        'meeting',
-        'sessions',
-      }.contains(key),
-    )) {
-      throw const FormatException(
-        'MeetingAggregate contains an unsupported field',
-      );
-    }
     final contractVersion = json['contractVersion'] as int;
     if (contractVersion != currentVersion) {
       throw FormatException(
@@ -226,8 +224,31 @@ class MeetingAggregateContract {
         'captureSources',
         'idempotencyKey',
         'createdAt',
-        'updatedAt',
       }, 'MeetingSession[$index]');
+      if (rawSession.containsKey('updatedAt') &&
+          rawSession['updatedAt'] == null) {
+        throw const FormatException('MeetingSession.updatedAt cannot be null');
+      }
+      final normalizedSession = Map<String, dynamic>.from(rawSession);
+      normalizedSession['updatedAt'] ??= normalizedSession['createdAt'];
+      _parseContractDateTime(
+        normalizedSession['startedAt'],
+        'MeetingSession[$index].startedAt',
+      );
+      _parseContractDateTime(
+        normalizedSession['createdAt'],
+        'MeetingSession[$index].createdAt',
+      );
+      _parseContractDateTime(
+        normalizedSession['updatedAt'],
+        'MeetingSession[$index].updatedAt',
+      );
+      if (normalizedSession['endedAt'] != null) {
+        _parseContractDateTime(
+          normalizedSession['endedAt'],
+          'MeetingSession[$index].endedAt',
+        );
+      }
       final sources = rawSession['captureSources'] as List<dynamic>;
       for (var sourceIndex = 0; sourceIndex < sources.length; sourceIndex++) {
         _requireContractFields(sources[sourceIndex] as Map<String, dynamic>, {
@@ -242,7 +263,11 @@ class MeetingAggregateContract {
       }
     }
     final sessions = rawSessions
-        .map((value) => MeetingSession.fromJson(value as Map<String, dynamic>))
+        .map((value) {
+          final raw = Map<String, dynamic>.from(value as Map<String, dynamic>);
+          raw['updatedAt'] ??= raw['createdAt'];
+          return MeetingSession.fromJson(raw);
+        })
         .toList(growable: false);
     if (organization.id != meeting.tenantId) {
       throw const FormatException(
@@ -361,7 +386,7 @@ class CreateMeetingRequestContract {
     }
     return CreateMeetingRequestContract(
       title: title,
-      scheduledAt: DateTime.parse(json['scheduledAt'] as String),
+      scheduledAt: _parseContractDateTime(json['scheduledAt'], 'scheduledAt'),
       location: json['location'] as String?,
     );
   }
@@ -375,13 +400,11 @@ class CreateMeetingRequestContract {
 
 @immutable
 class StartMeetingSessionRequestContract {
-  final String meetingId;
   final CaptureSourceType? sourceType;
   final String? clientSessionId;
   final DateTime? startedAt;
 
   const StartMeetingSessionRequestContract({
-    required this.meetingId,
     this.sourceType,
     this.clientSessionId,
     this.startedAt,
@@ -398,35 +421,24 @@ class StartMeetingSessionRequestContract {
       );
     }
     if (json.keys.any(
-      (key) => !{
-        'meetingId',
-        'sourceType',
-        'clientSessionId',
-        'startedAt',
-      }.contains(key),
+      (key) => !{'sourceType', 'clientSessionId', 'startedAt'}.contains(key),
     )) {
       throw const FormatException(
         'Start Meeting Session request contains an unsupported field',
       );
     }
-    final meetingId = json['meetingId'] as String;
-    if (meetingId.trim().isEmpty) {
-      throw const FormatException('meetingId cannot be blank');
-    }
     return StartMeetingSessionRequestContract(
-      meetingId: meetingId,
       sourceType: json['sourceType'] == null
           ? null
           : CaptureSourceType.fromString(json['sourceType'] as String),
       clientSessionId: json['clientSessionId'] as String?,
       startedAt: json['startedAt'] == null
           ? null
-          : DateTime.parse(json['startedAt'] as String),
+          : _parseContractDateTime(json['startedAt'], 'startedAt'),
     );
   }
 
   Map<String, dynamic> toJson() => {
-    'meetingId': meetingId,
     if (sourceType != null) 'sourceType': sourceType!.toSerializedString(),
     if (clientSessionId != null) 'clientSessionId': clientSessionId,
     if (startedAt != null) 'startedAt': startedAt!.toUtc().toIso8601String(),

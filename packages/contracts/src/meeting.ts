@@ -63,9 +63,8 @@ export interface CreateMeetingRequest {
   location?: string;
 }
 
-/** Client body for POST /api/v1/meetings/{meetingId}/sessions. */
+/** Client body for POST /api/v1/meetings/{meetingId}/sessions; meetingId is path-only. */
 export interface StartMeetingSessionRequest {
-  meetingId: string;
   sourceType?: CaptureSourceType;
   clientSessionId?: string;
   startedAt?: string;
@@ -78,8 +77,13 @@ export interface CreateMeetingCommand {
   idempotencyKey: IdempotencyKey;
 }
 
-/** Server command assembled from the request, authenticated context and header. */
+/**
+ * Server command assembled from the path, request, authenticated context and
+ * header. Idempotency is scoped by tenant, actor, operation and meetingId;
+ * the request body is fingerprinted separately.
+ */
 export interface StartMeetingSessionCommand {
+  meetingId: string;
   request: StartMeetingSessionRequest;
   tenantContext: AuthenticatedTenantContext;
   idempotencyKey: IdempotencyKey;
@@ -131,7 +135,15 @@ function nonEmptyString(value: unknown, name: string): asserts value is string {
 
 function dateTime(value: unknown, name: string): asserts value is string {
   nonEmptyString(value, name);
-  if (Number.isNaN(Date.parse(value))) {
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
+  const date = match === null ? Number.NaN : Date.parse(`${value.slice(0, 10)}T00:00:00.000Z`);
+  const normalizedDate = Number.isNaN(date) ? undefined : new Date(date).toISOString().slice(0, 10);
+  if (
+    match === null ||
+    normalizedDate !== value.slice(0, 10) ||
+    Number.isNaN(Date.parse(value))
+  ) {
     throw new TypeError(`${name} must be an ISO-8601 date-time`);
   }
 }
@@ -172,16 +184,15 @@ export function parseStartMeetingSessionRequest(value: unknown): StartMeetingSes
   if (["tenantId", "organizationId", "idempotencyKey"].some((field) => Object.hasOwn(input, field))) {
     throw new TypeError("tenant authority comes from auth and idempotency belongs in the request header");
   }
-  if (Object.keys(input).some((key) => !["meetingId", "sourceType", "clientSessionId", "startedAt"].includes(key))) {
+  if (Object.keys(input).some((key) => !["sourceType", "clientSessionId", "startedAt"].includes(key))) {
     throw new TypeError("StartMeetingSessionRequest contains an unsupported field");
   }
-  nonEmptyString(input.meetingId, "meetingId");
   if (input.sourceType !== undefined && !["MOBILE_MIC", "ROOM_MIC", "IMPORTED_AUDIO", "IMPORTED_TRANSCRIPT"].includes(String(input.sourceType))) {
     throw new TypeError("sourceType is not supported");
   }
   if (input.clientSessionId !== undefined) nonEmptyString(input.clientSessionId, "clientSessionId");
   if (input.startedAt !== undefined) dateTime(input.startedAt, "startedAt");
-  const request: StartMeetingSessionRequest = { meetingId: input.meetingId };
+  const request: StartMeetingSessionRequest = {};
   if (input.sourceType !== undefined) request.sourceType = input.sourceType as CaptureSourceType;
   if (input.clientSessionId !== undefined) request.clientSessionId = input.clientSessionId as string;
   if (input.startedAt !== undefined) request.startedAt = input.startedAt as string;
@@ -258,7 +269,8 @@ export function parseMeetingAggregate(value: unknown): MeetingAggregate {
     }
     nonEmptyString(session.idempotencyKey, `sessions[${index}].idempotencyKey`);
     dateTime(session.createdAt, `sessions[${index}].createdAt`);
-    dateTime(session.updatedAt, `sessions[${index}].updatedAt`);
+    const updatedAt = session.updatedAt === undefined ? session.createdAt : session.updatedAt;
+    dateTime(updatedAt, `sessions[${index}].updatedAt`);
     if (typeof session.sessionNumber !== "number" || !Number.isInteger(session.sessionNumber) || session.sessionNumber < 1) {
       throw new TypeError(`sessions[${index}].sessionNumber must be a positive integer`);
     }
@@ -286,7 +298,13 @@ export function parseMeetingAggregate(value: unknown): MeetingAggregate {
     }
   }
 
-  return input as unknown as MeetingAggregate;
+  const sessions = input.sessions.map((rawSession) => {
+    const session = record(rawSession, "MeetingSession");
+    return session.updatedAt === undefined
+      ? { ...session, updatedAt: session.createdAt }
+      : session;
+  });
+  return { ...input, sessions } as unknown as MeetingAggregate;
 }
 
 export function parseProblemDetails(value: unknown): ProblemDetails {
