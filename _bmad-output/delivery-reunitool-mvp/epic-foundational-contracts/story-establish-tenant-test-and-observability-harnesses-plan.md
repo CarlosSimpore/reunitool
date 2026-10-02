@@ -3,7 +3,7 @@ title: 'Establish tenant, test, and observability harnesses'
 type: 'feature'
 ticket: '4'
 created: '2026-10-02'
-status: 'in-progress'
+status: built
 baseline_revision: 'bd41e44375043007f4fdad8c3dbd1149ce6364cb'
 route: 'direct-agent-dev'
 route_source: 'user-directed'
@@ -85,4 +85,4 @@ deferred: []
 
 ## Integration
 
-Source branch: `story/1.4-establish-tenant-test-observability-harnesses`, based on local `dev` commit `bd41e44375043007f4fdad8c3dbd1149ce6364cb`. Do not fetch or push. Keep the implementation on this Story branch until tests and self-review pass; then commit and locally merge into `dev` only if acceptance criteria are met.
+Source branch: `story/1.4-establish-tenant-test-observability-harnesses`, implementation commit `9670633`, based on local `dev` commit `bd41e44375043007f4fdad8c3dbd1149ce6364cb`. Integrated by local merge into `dev` at `19555ef974e2e32ec97955d107435056b7b0d4ac` (`integration_method: local-merge-no-push`). No fetch or push was performed. Ticket state is `built`, not `done`; review/acceptance remains available before a final accepted status.
