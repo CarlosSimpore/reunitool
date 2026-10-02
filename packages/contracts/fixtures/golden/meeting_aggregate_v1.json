@@ -1,0 +1,53 @@
+{
+  "contractVersion": 1,
+  "organization": {
+    "id": "01937e5a-8a5e-7a11-8f4a-45d97a8d0001",
+    "name": "Conseil de gouvernance",
+    "code": "CG-001",
+    "version": 1
+  },
+  "meeting": {
+    "id": "01937e5a-8a5e-7a11-8f4a-45d97a8d0002",
+    "tenantId": "01937e5a-8a5e-7a11-8f4a-45d97a8d0001",
+    "title": "Séance ordinaire du conseil",
+    "scheduledAt": "2026-09-28T09:00:00.000Z",
+    "location": "Salle du conseil",
+    "status": "PREPARATION",
+    "version": 1,
+    "createdAt": "2026-09-27T12:00:00.000Z",
+    "updatedAt": "2026-09-27T12:00:00.000Z"
+  },
+  "sessions": [
+    {
+      "id": "01937e5a-8a5e-7a11-8f4a-45d97a8d0003",
+      "meetingId": "01937e5a-8a5e-7a11-8f4a-45d97a8d0002",
+      "tenantId": "01937e5a-8a5e-7a11-8f4a-45d97a8d0001",
+      "sessionNumber": 1,
+      "status": "ACTIVE",
+      "startedAt": "2026-09-28T09:03:00.000Z",
+      "captureSources": [
+        {
+          "id": "01937e5a-8a5e-7a11-8f4a-45d97a8d0004",
+          "sessionId": "01937e5a-8a5e-7a11-8f4a-45d97a8d0003",
+          "type": "MOBILE_MIC",
+          "name": "Primary mobile microphone",
+          "isPrimary": true,
+          "isMock": false,
+          "adapterDescriptor": "local-capture-v1"
+        },
+        {
+          "id": "01937e5a-8a5e-7a11-8f4a-45d97a8d0005",
+          "sessionId": "01937e5a-8a5e-7a11-8f4a-45d97a8d0003",
+          "type": "ROOM_MIC",
+          "name": "Backup room microphone",
+          "isPrimary": false,
+          "isMock": true,
+          "adapterDescriptor": "fixture-room-mic"
+        }
+      ],
+      "idempotencyKey": "01937e5a-8a5e-7a11-8f4a-45d97a8d0006",
+      "createdAt": "2026-09-28T09:03:00.000Z",
+      "updatedAt": "2026-09-28T09:03:00.000Z"
+    }
+  ]
+}

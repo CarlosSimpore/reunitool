@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://schemas.reunitool.local/meeting-aggregate/v1",
+  "title": "MeetingAggregate",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractVersion", "organization", "meeting", "sessions"],
+  "properties": {
+    "contractVersion": { "const": 1 },
+    "organization": { "$ref": "organization.schema.json" },
+    "meeting": { "$ref": "meeting.schema.json" },
+    "sessions": {
+      "type": "array",
+      "items": { "$ref": "meeting_session.schema.json" }
+    }
+  }
+}

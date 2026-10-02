@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.reunitool.local/create-meeting-request/v1",
+  "title": "CreateMeetingRequest",
+  "description": "Client request body. Tenant scope is derived from authenticated membership, never this payload.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "scheduledAt"],
+  "properties": {
+    "title": { "type": "string", "minLength": 1 },
+    "scheduledAt": { "type": "string", "format": "date-time" },
+    "location": { "type": "string" }
+  }
+}

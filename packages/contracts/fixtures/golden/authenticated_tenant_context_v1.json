@@ -1,0 +1,5 @@
+{
+  "tenantId": "01937e5a-8a5e-7a11-8f4a-45d97a8d0001",
+  "userId": "01937e5a-8a5e-7a11-8f4a-45d97a8d0007",
+  "capabilities": ["meeting.create", "meeting.manage", "capture.control"]
+}

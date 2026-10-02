@@ -1,0 +1,9 @@
+{
+  "type": "https://reunitool.local/problems/meeting-version-conflict",
+  "title": "Meeting version conflict",
+  "status": 409,
+  "detail": "The meeting changed since the supplied version was read.",
+  "instance": "/api/v1/meetings/01937e5a-8a5e-7a11-8f4a-45d97a8d0002",
+  "code": "MEETING_VERSION_CONFLICT",
+  "correlationId": "01937e5a-8a5e-7a11-8f4a-45d97a8d0009"
+}

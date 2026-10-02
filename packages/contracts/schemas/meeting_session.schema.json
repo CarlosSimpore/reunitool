@@ -11,7 +11,8 @@
     "startedAt",
     "captureSources",
     "idempotencyKey",
-    "createdAt"
+    "createdAt",
+    "updatedAt"
   ],
   "properties": {
     "id": { "type": "string" },
