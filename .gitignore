@@ -24,3 +24,9 @@ Thumbs.db
 !_bmad-output/
 !_bmad-output/**
 !_bmad-output/**/.*
+
+# Local agent/runtime artifacts are preserved on disk but are not source files.
+.bmad-loop/
+.codex/hooks.json
+_bmad-output/implementation-artifacts/sprint-status.yaml
+_bmad/render/
