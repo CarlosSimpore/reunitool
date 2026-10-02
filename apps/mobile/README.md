@@ -1,17 +1,18 @@
-# reunitool_mobile
+# Reunitool Mobile
 
-A new Flutter project.
+Cette surface appartient à l'application mobile Flutter dans `apps/mobile/`. Une coquille Flutter est présente ; elle ne démarre pas l'API ni les services locaux.
 
-## Getting Started
+## Toolchain et commandes
 
-This project is a starting point for a Flutter application.
+La version Flutter autoritaire est `3.47.5`, définie dans le `.fvmrc` à la racine. Installez FVM si nécessaire, puis depuis la racine exécutez `fvm install`; FVM lit le pin du `.fvmrc`. Vérifiez le SDK actif avec `fvm flutter --version`. Dart est fourni par ce SDK Flutter : ne créez pas de pin Dart séparé. La contrainte `environment.sdk` de `pubspec.yaml` décrit la compatibilité du code, pas un second pin.
 
-A few resources to get you started if this is your first Flutter project:
+Depuis la racine du dépôt :
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```sh
+cd apps/mobile
+fvm flutter pub get
+fvm flutter run
+fvm flutter test
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Consultez [`../../TOOLCHAIN.md`](../../TOOLCHAIN.md) pour la politique de versions complète.

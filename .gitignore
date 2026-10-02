@@ -30,3 +30,6 @@ Thumbs.db
 .codex/hooks.json
 _bmad-output/implementation-artifacts/sprint-status.yaml
 _bmad/render/
+
+# JavaScript workspace installs
+node_modules/
