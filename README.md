@@ -18,7 +18,7 @@ Les surfaces sont indépendantes. Leur présence dans cette carte ne signifie pa
 
 | Surface | Propriétaire | État | Point d'entrée |
 | --- | --- | --- | --- |
-| API et workers | `apps/api/` | Pas encore bootstrappés | Story 1.11 ; aucune commande de démarrage disponible |
+| API et workers | `apps/api/` | Coquille locale Fastify/worker, sans endpoints métier | `npm run api:dev` / `npm run worker:dev` |
 | Web workstation | `apps/web/` | Pas encore bootstrappée | Story 1.13 ; aucune commande de démarrage disponible |
 | Mobile | `apps/mobile/` | Coquille Flutter existante | `cd apps/mobile && fvm flutter run` (Flutter 3.47.5 via `.fvmrc`) |
 
@@ -30,9 +30,11 @@ Les contrats TypeScript installables vivent dans `packages/contracts/`. Ils ne c
 - Installer depuis le lockfile : `npm ci`.
 - Vérifier pins et points d'entrée : `npm run verify:workspace`.
 - Valider l'inventaire d'exemple : `npm run check:env -- --sample`.
-- Exécuter les vérifications ciblées : `npm test`.
+- Vérifier les contrats, API et workspace : `npm test`.
+- Démarrer les services locaux : copier `.env.example` vers `.env`, renseigner les valeurs locales, puis `npm run services:up`.
+- Démarrer l'API/worker et lancer la répétition de migration : voir [`apps/api/README.md`](apps/api/README.md).
 
-Ce Story n'installe ni ne démarre API, Web, bases de données, CI ou services locaux. n8n est une intégration périphérique facultative et n'est pas requis par les vérifications du workspace.
+L'API/worker et PostgreSQL, Redis, MinIO sont des services de développement locaux uniquement; aucun identifiant fourni n'est une valeur de production. n8n reste une intégration périphérique facultative et n'est pas requis au démarrage du cœur.
 
 Les documents de conception et de décision BMAD sont conservés sous [`_bmad-output/`](_bmad-output/).
 
