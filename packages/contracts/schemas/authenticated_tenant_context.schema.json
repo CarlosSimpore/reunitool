@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.reunitool.local/authenticated-tenant-context/v1",
+  "title": "AuthenticatedTenantContext",
+  "description": "Server-derived context. Never accept tenantId or capabilities as request-body authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tenantId", "userId", "capabilities"],
+  "properties": {
+    "tenantId": { "type": "string", "minLength": 1 },
+    "userId": { "type": "string", "minLength": 1 },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "meeting.create", "meeting.manage", "capture.control", "transcript.review",
+          "decision.confirm", "document.submit", "document.approve", "action.update_own",
+          "action.manage_all", "rule_pack.manage", "audit.read"
+        ]
+      }
+    }
+  }
+}

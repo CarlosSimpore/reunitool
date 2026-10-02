@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.reunitool.local/organization/v1",
+  "title": "Organization",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "code", "version"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "code": { "type": "string", "minLength": 1 },
+    "version": { "type": "integer", "minimum": 1 }
+  }
+}

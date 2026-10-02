@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.reunitool.local/meeting/v1",
+  "title": "Meeting",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "tenantId", "title", "scheduledAt", "status", "version", "createdAt", "updatedAt"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "tenantId": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "scheduledAt": { "type": "string", "format": "date-time" },
+    "location": { "type": "string" },
+    "status": { "enum": ["DRAFT", "PREPARATION", "IN_PROGRESS", "CONCLUDED", "ARCHIVED"] },
+    "version": { "type": "integer", "minimum": 1 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" }
+  }
+}

@@ -12,7 +12,7 @@
   "scripts": {
     "verify:workspace": "node scripts/verify-workspace.mjs",
     "check:env": "node scripts/check-env.mjs",
-    "test": "node --test"
+    "test": "npm run build --workspace @reunitool/contracts && node --test"
   },
   "devDependencies": {
     "typescript": "5.9.2"

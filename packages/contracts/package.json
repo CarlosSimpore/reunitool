@@ -1,7 +1,7 @@
 {
   "name": "@reunitool/contracts",
   "version": "0.1.0",
-  "description": "Shared domain, media sync, timeline, and transcript contracts for Reunitool",
+  "description": "Shared domain, meeting, media sync, timeline, and transcript contracts for Reunitool",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
