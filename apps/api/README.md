@@ -1,6 +1,6 @@
 # API and worker bootstrap
 
-This package is a local engineering shell only. It exposes liveness/readiness probes and a separate worker process connected to the local persistence/broker providers; it has no business endpoints, tenant records, authentication, job handlers, or domain migrations. Do not deploy it as a production service.
+This package is a local engineering shell only. It exposes liveness/readiness and low-cardinality metrics, a transaction-scoped tenant-context helper, and a separate worker process connected to local persistence/broker providers; it has no business endpoints, tenant records, authentication, production job handlers, or domain migrations. Do not deploy it as a production service.
 
 ## Local start
 
@@ -18,6 +18,14 @@ This package is a local engineering shell only. It exposes liveness/readiness pr
 4. In separate terminals run `npm run api:dev` and `npm run worker:dev`. Both bind to loopback by default.
 5. Check `http://127.0.0.1:4100/health/live`, `/health/ready`, and `http://127.0.0.1:4101/health/ready`. Readiness reports provider state labels only; it never returns connection strings or provider error messages.
 
+## Tenant and observability test harnesses
+
+Business queries must use `withTenantTransaction(db, authenticatedTenantId, callback)` from `src/tenancy/tenant-context.ts`. The helper accepts only UUIDs and sets `app.current_tenant_id` with transaction-local scope; callers must derive the tenant from authenticated server context, never directly from a request body. RLS policies must fail closed when the setting is absent.
+
+The test-only RLS integration creates a random schema and non-privileged role, proves tenant isolation and missing-context behavior, then drops both. Set `REUNITOOL_TEST_DATABASE_URL` in local `.env` only to a disposable loopback Reunitool database and run `npm run api:check`. The test refuses non-loopback hosts or any database name other than `reunitool`. Without this variable, pure unit/contract tests still run and the database integration test is skipped.
+
+Fastify accepts a safe `x-correlation-id` or generates one, returns it in the response header and uses it as the structured request ID. `/metrics` exposes in-memory request totals/durations grouped only by method/status and the last readiness result for fixed dependencies; it deliberately does not label by tenant, URL, user or meeting. The fake queue lives under `test-support/` and is test-only; it does not stand in for BullMQ or prove worker-provider readiness. Logs redact request URLs, credentials, authorization/cookie values and signed/media URLs.
+
 ## Migrations
 
 `npm run db:migrate` applies registered additive Kysely migrations; `npm run db:migrate:down` reverses the latest registered migration. Production/domain migrations are intentionally absent from this bootstrap Story. The runner's migration ledger is Kysely-owned and no tenant/business table is created here. BullMQ job handling is also deferred: npm currently rejects the architecture's `bullmq@6.5.1` pin as unpublished, so this Story does not substitute another major version.
@@ -26,7 +34,7 @@ This package is a local engineering shell only. It exposes liveness/readiness pr
 
 ## Verification
 
-- `npm run api:check` builds the API and tests configuration validation and health behavior with provider fakes.
+- `npm run api:check` builds the API and tests configuration, health, correlation propagation, redaction, metrics and tenant context. With `REUNITOOL_TEST_DATABASE_URL` set to the safe local test target, it also runs actual PostgreSQL RLS isolation tests.
 - `npm run services:config` validates Compose syntax without resolving or printing local secret values.
 - `npm run db:migration:smoke` rehearses migration up/down against disposable local data.
 
