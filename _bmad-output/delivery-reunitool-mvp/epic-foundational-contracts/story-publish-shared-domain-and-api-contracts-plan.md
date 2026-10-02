@@ -3,7 +3,7 @@ title: 'Publish shared domain and API contracts'
 type: 'feature'
 ticket: '2'
 created: '2026-10-02'
-status: 'built'
+status: done
 baseline_revision: '647cf9c4f16ab4998079b695f519c0ead903e75e'
 route: 'direct-agent-dev'
 route_source: 'user-directed'
