@@ -427,6 +427,15 @@ class StartMeetingSessionRequestContract {
         'Start Meeting Session request contains an unsupported field',
       );
     }
+    if ([
+      'sourceType',
+      'clientSessionId',
+      'startedAt',
+    ].any((field) => json.containsKey(field) && json[field] == null)) {
+      throw const FormatException(
+        'Start Meeting Session optional fields cannot be null',
+      );
+    }
     return StartMeetingSessionRequestContract(
       sourceType: json['sourceType'] == null
           ? null

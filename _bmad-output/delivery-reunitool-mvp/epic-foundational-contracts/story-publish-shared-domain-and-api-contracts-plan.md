@@ -103,3 +103,24 @@ The canonical request DTOs intentionally omit `tenantId`, `organizationId`, and 
 
 - Mixed JSON Schema dialect declarations — each schema declares its own `$schema`; mixed draft declarations alone do not demonstrate a validator failure.
 - Missing API/Web runtime and authentication tests — this contract Story explicitly excludes API routes/auth middleware and tests contract adapters; the plan records those as known limitations, not as implemented runtime enforcement.
+
+### 2026-10-02 — Review rerun of `47313e76515c79cae4d4c2ed2b1e5ad19f688c38`
+
+**Code review complete.** 0 `decision-needed`, 3 `patch`, 2 `defer`, 1 rejected. The intent-alignment layer failed to start because its required prompt renderer could not fetch `jinja2` from PyPI; review may be incomplete.
+
+- [x] [Review][Patch] Reject explicit nulls for optional Start Meeting Session request fields consistently — Dart treats present `null` values for `sourceType`, `clientSessionId`, and `startedAt` as omitted, while TypeScript and the request schema reject them; align the Dart decoder and add parity tests [apps/mobile/lib/core/models/contracts/meeting_contract.dart:431]
+- [x] [Review][Patch] Ignore additive response fields consistently — the published policy says v1 consumers ignore unknown response fields, but TypeScript returns them (and the new test expects access) while Dart drops them; project only declared fields in the TypeScript decoder and align tests [packages/contracts/src/meeting.ts:307]
+- [x] [Review][Patch] Pin invalid date-time boundaries in both parsers — add shared TypeScript and Flutter cases for impossible calendar dates and out-of-range time components so regressions in the new validators are detected [packages/contracts/test/meeting_contracts.test.mjs:40]
+- [x] [Review][Defer] Validate CaptureSource metadata shape in the TypeScript aggregate parser [packages/contracts/src/meeting.ts:284] — deferred: this parser gap predates the reviewed commit; parser accepts non-object metadata despite the schema declaring an object.
+- [x] [Review][Defer] Apply strict v1 validation in the standalone MeetingSession decoder [apps/mobile/lib/core/models/contracts/meeting_session.dart:178] — deferred: this permissive decoder predates the reviewed commit; direct callers can accept date-only timestamps and default required `sessionNumber` / `captureSources`, although aggregate parsing prevalidates those fields.
+
+**Rejected**
+
+- Add an executing JSON Schema validator to contract tests — the current tests do not validate aggregate instances through a JSON Schema engine, but the finding demonstrates no failing current schema or consumer; adding a validator dependency/harness is a low-value expansion for this patch review.
+
+**Review patch execution (2026-10-02)**
+
+- Dart Start Meeting Session parsing now rejects explicit nulls for all optional request fields, matching the TypeScript and schema policy.
+- TypeScript MeetingAggregate parsing now constructs the declared v1 projection and drops additive unknown fields at aggregate, organization, meeting, session and capture-source levels, matching Flutter behavior.
+- TypeScript and Flutter contract tests now reject impossible calendar dates, out-of-range hours, and out-of-range UTC offsets; request tests pin null rejection for each optional session-start field.
+- `npm test` — PASS (5 suites); `flutter test --no-pub test/contracts/core_domain_contracts_test.dart` — PASS (8 tests); targeted `flutter analyze --no-pub ...` — PASS; `git diff --check` — PASS.

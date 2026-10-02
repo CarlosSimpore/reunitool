@@ -300,11 +300,54 @@ export function parseMeetingAggregate(value: unknown): MeetingAggregate {
 
   const sessions = input.sessions.map((rawSession) => {
     const session = record(rawSession, "MeetingSession");
-    return session.updatedAt === undefined
-      ? { ...session, updatedAt: session.createdAt }
-      : session;
+    const captureSources = (session.captureSources as unknown[]).map((rawSource) => {
+      const source = record(rawSource, "CaptureSource");
+      return {
+        id: source.id,
+        sessionId: source.sessionId,
+        type: source.type,
+        name: source.name,
+        isPrimary: source.isPrimary,
+        isMock: source.isMock,
+        adapterDescriptor: source.adapterDescriptor,
+        ...(source.metadata === undefined ? {} : { metadata: source.metadata }),
+      };
+    });
+    return {
+      id: session.id,
+      meetingId: session.meetingId,
+      tenantId: session.tenantId,
+      sessionNumber: session.sessionNumber,
+      status: session.status,
+      startedAt: session.startedAt,
+      ...(session.endedAt === undefined ? {} : { endedAt: session.endedAt }),
+      captureSources,
+      idempotencyKey: session.idempotencyKey,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt === undefined ? session.createdAt : session.updatedAt,
+    };
   });
-  return { ...input, sessions } as unknown as MeetingAggregate;
+  return {
+    contractVersion: MEETING_CONTRACT_VERSION,
+    organization: {
+      id: organization.id,
+      name: organization.name,
+      code: organization.code,
+      version: organization.version,
+    },
+    meeting: {
+      id: meeting.id,
+      tenantId: meeting.tenantId,
+      title: meeting.title,
+      scheduledAt: meeting.scheduledAt,
+      ...(meeting.location === undefined ? {} : { location: meeting.location }),
+      status: meeting.status,
+      version: meeting.version,
+      createdAt: meeting.createdAt,
+      updatedAt: meeting.updatedAt,
+    },
+    sessions,
+  } as unknown as MeetingAggregate;
 }
 
 export function parseProblemDetails(value: unknown): ProblemDetails {
