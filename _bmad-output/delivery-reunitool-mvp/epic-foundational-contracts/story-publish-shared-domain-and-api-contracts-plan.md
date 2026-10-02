@@ -15,8 +15,10 @@ context:
   - '{project-root}/_bmad-output/delivery-reunitool-mvp/epic-foundational-contracts/epic-foundational-contracts.md'
   - '{project-root}/_bmad-output/planning-artifacts/architecture/architecture-reunitool-2026-09-28/ARCHITECTURE-SPINE.md'
 warnings:
-  - 'Local-only stacked branch: 1.1 is built here but is not accepted or merged into origin/dev; downstream integration remains pending human review and user push.'
+  - 'Integrated only into Carlos local dev; no fetch or push was performed. Human contract review remains recommended before team publication.'
 deferred: []
+integration_method: local-merge-no-push
+integration_commit: 61a7cef6cf424ee47f40cbb05081931b49e1ac78
 ---
 
 <intent-contract>
@@ -33,7 +35,7 @@ Publish the smallest stable, versioned core vocabulary that lets Mobile, Web, an
 
 ## Dependency decision
 
-Ticket 1.1 is the local branch parent for this contract-first work. The user explicitly requested local implementation without fetching or pushing. The `origin/dev` reference remains the prior snapshot; this plan does not claim 1.1 is accepted or integrated. Work is limited to shared schemas, types, parsers, and fixtures and must be reviewed before publication.
+Ticket 1.1 was merged into Carlos's local `dev` as `fd91342` before this Story was integrated as `61a7cef`. The user explicitly requested local implementation without fetching or pushing. `origin/dev` is intentionally unchanged; the integration receipt is local only. Work is limited to shared schemas, types, parsers, and fixtures. A cross-stream contract review remains recommended before publication.
 
 </intent-contract>
 
@@ -72,4 +74,4 @@ The canonical request DTOs intentionally omit `tenantId`, `organizationId`, and 
 
 - No HTTP route, auth middleware, idempotency store, database migration, or replay implementation is included.
 - The v1 contract sets no idempotency retention duration; that is server configuration and must be decided before persistence behavior ships.
-- The Story branch is local only. Human contract review, dependency acceptance, and user-managed push remain outstanding; do not mark 1.2 or its consumers as integrated/done.
+- The Story is merged into local `dev` as `61a7cef`; no remote fetch or push was performed. Human cross-stream contract review and user-managed publication remain outstanding.

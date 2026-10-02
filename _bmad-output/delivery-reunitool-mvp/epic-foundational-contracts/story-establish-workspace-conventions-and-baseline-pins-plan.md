@@ -17,6 +17,8 @@ context:
   - '{project-root}/_bmad-output/planning-artifacts/architecture/architecture-reunitool-2026-09-28/ARCHITECTURE-SPINE.md'
 warnings: []
 deferred: []
+integration_method: local-merge-no-push
+integration_commit: fd91342ce06bcf2096644fba2bade67d982addcf
 ---
 
 <intent-contract>
@@ -101,7 +103,7 @@ deferred: []
 
 **Commands:**
 - `npm ci` -- PASS; installed 2 packages, audit reported 0 vulnerabilities. Local Node 22.22.2 emitted the expected engine warning because the repository pin is 24.11.0.
-- `npm run verify:workspace` -- BLOCKED by the local Node 22.22.2 runtime; it correctly requests Node 24.11.0. `node scripts/verify-workspace.mjs --metadata-only` PASS for workspace paths and recorded pins.
+- `npm run verify:workspace` -- PASS under Node 24.11.0 after local integration.
 - `npm run check:env -- --sample` -- PASS; reports sample inventory complete with n8n optional.
 - Controlled missing-key run -- PASS; reports `REDIS_URL` only and omits supplied sentinel values.
 - `npm test` -- PASS; focused workspace, pin, environment, and command-boundary suite (no skipped tests).
@@ -112,7 +114,7 @@ deferred: []
 **Manual checks:**
 - Confirm no real or usable-looking credentials were added and only Story 1.1-owned files changed.
 - Confirm API/Web are identified as future surfaces where appropriate, not represented as bootstrapped applications.
-- Active Flutter inspection was not run: FVM is not installed and the installed Flutter tool attempted to update an engine cache under its read-only external SDK directory. The repository pin is checked from `.fvmrc`; the README documents `fvm flutter --version` for local confirmation.
+- Active Flutter inspection remains an environment-specific follow-up: use `fvm flutter --version` on a machine with the pinned FVM SDK available.
 
 ## Auto Run Result
 
@@ -121,4 +123,5 @@ deferred: []
 - Review findings: 8 grouped patch entries (5 medium, 3 low; 10 finding rows) applied; 2 false findings rejected with evidence; 0 deferred findings. No high-severity patches.
 - Follow-up review recommendation: true. The exact Node 24.11.0 runtime and active Flutter 3.47.5 SDK remain unverified in this environment; local Node is 22.22.2 and FVM is unavailable.
 - Verification: `npm ci` passed; `npm test` passed with no skipped tests; `node --test test/workspace.test.mjs` passed; `npm run check:env -- --sample` passed; controlled missing-key CLI check returned nonzero and printed only `REDIS_URL`; `node scripts/verify-workspace.mjs --metadata-only` passed; `npm run verify:workspace` correctly rejected Node 22.22.2 and requested 24.11.0; contracts build passed; `git diff --check` passed.
-- Residual risks: repeat strict Node verification with Node 24.11.0 and confirm Flutter/Dart using FVM on an environment with writable SDK cache before treating all local toolchain execution checks as complete.
+- Local integration: merged into local `dev` as `fd91342`; no fetch or push was performed. The user will publish local commits when ready.
+- Residual risk: verify the active Flutter/Dart SDK with FVM on a machine where the SDK cache is writable.

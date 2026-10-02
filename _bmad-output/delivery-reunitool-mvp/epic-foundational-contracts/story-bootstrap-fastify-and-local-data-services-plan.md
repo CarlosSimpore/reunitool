@@ -13,8 +13,11 @@ followup_review_recommended: true
 context:
   - '{project-root}/_bmad-output/delivery-reunitool-mvp/DEVELOPMENT-WORKFLOW.md'
   - '{project-root}/_bmad-output/planning-artifacts/architecture/architecture-reunitool-2026-09-28/ARCHITECTURE-SPINE.md'
-warnings: []
+warnings:
+  - 'The exact MinIO image tag RELEASE.2025-04-22T22-12-26Z could not be pulled from Docker Hub (access denied) or Quay (manifest absent); no replacement version was made. Full object-storage readiness remains blocked.'
 deferred: []
+integration_method: local-merge-no-push
+integration_commit: e5fff22a5f2f774500a4230280ba8eafb199456e
 ---
 
 <intent-contract>
@@ -60,13 +63,13 @@ deferred: []
 - `npm run db:migration:smoke` (requires local PostgreSQL only when explicitly invoked)
 - `git diff --check`
 
-**Executed:** `npm run api:check` PASS; `npm test` PASS; `npm run verify:workspace` PASS on Node 24.11.0; `npm run check:env -- --sample` PASS; `npm run services:config` PASS; `git diff --check` PASS.
+**Executed:** `npm run api:check` PASS; `npm test` PASS (4 suites, 0 failures); `npm run verify:workspace` PASS on Node 24.11.0; `npm run check:env -- --sample` PASS; `npm run services:config` PASS; `git diff --check` PASS; PostgreSQL 18.2 and Redis 8.0.2 pulled and became healthy under rootless Docker; disposable Kysely migration `up/down` smoke PASS.
 
-**Not executed:** `npm run db:migration:smoke` and live API/worker readiness against PostgreSQL/Redis/MinIO. Docker is installed but its daemon socket is absent (`/var/run/docker.sock`), and no local PostgreSQL client/server is available. Do not treat provider integration or reversible migration execution as runtime-verified.
+**Not executed / blocked:** MinIO `RELEASE.2025-04-22T22-12-26Z` cannot be pulled from the configured Docker Hub repository (`pull access denied`) and the same exact tag has no manifest at `quay.io/minio/minio`. No image/version substitution was made. Full API/worker readiness across all three providers is therefore not verified. The rootless Docker daemon is active; Postgres and Redis alone are healthy.
 
 ## Dependency Decision
 
-- `after = [1.1]`: locally present on this Story branch as commit `647cf9c4f16ab4998079b695f519c0ead903e75e`; remote acceptance/merge has not been checked because Carlos explicitly requested no fetch. Work is bounded to the existing local workspace baseline.
+- `after = [1.1]`: Story 1.1 was merged into local `dev` at `fd91342`; no remote fetch was performed by request. This Story's code was locally merged into `dev` at `e5fff22` after test and Postgres/Redis smoke evidence. The missing MinIO image remains an acceptance limitation, not a silently satisfied provider dependency.
 - POC gate: none for this local-provider foundation Story.
 - Story 1.2 is not required by this ticket and is intentionally not included in this branch base.
 
@@ -76,4 +79,4 @@ Implemented API/worker shells under `apps/api`, strict secret-safe config parsin
 
 The accepted architecture lists BullMQ `6.5.1`, but npm registry resolution returned `ETARGET` for `bullmq@6.5.1`. This Story avoids silently substituting another version and therefore leaves BullMQ job handling for an explicit engineering/architecture decision before a queue-consuming Story. Redis itself is present and health-checked.
 
-This local Story branch is based on Story 1.1 commit `647cf9c4f16ab4998079b695f519c0ead903e75e`; it is not integrated into local or remote `dev`, and remote merge status was not checked because fetch/push were explicitly deferred. The implementation plan remains `built`, not `done`; runtime migration/provider validation and human review remain outstanding.
+The Story is integrated into Carlos's local `dev` at `e5fff22`; no fetch or push was performed. Its status remains `built`, not `done`, because the exact MinIO image is unavailable and the complete three-provider readiness acceptance is unverified. The architecture-pinned Fastify/Kysely versions remain unchanged. BullMQ 6.5.1 also remains pending an explicit dependency availability/architecture decision; no substitute was installed.
